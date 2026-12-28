@@ -1,0 +1,267 @@
+blueprint:
+  name: Zugzug - notifications
+  description: >-
+    Envoie sur le téléphone les rappels de l'add-on Zugzug,
+    avec des boutons Fait, Demain et Dans 1 h. Un appui sur la notification
+    ouvre l'app. Tu peux créer plusieurs automatisations à partir de ce modèle,
+    par exemple une par pièce.
+  domain: automation
+  author: Nindohana
+  source_url: https://github.com/Nindohana/ha-apps/blob/main/blueprints/automation/zugzug/zugzug_notifications.yaml
+  homeassistant:
+    min_version: 2024.10.0
+  input:
+    telephones:
+      name: Téléphones
+      description: Appareils à notifier (app compagnon Home Assistant).
+      selector:
+        device:
+          multiple: true
+          filter:
+            - integration: mobile_app
+    boutons:
+      name: Boutons
+      description: Boutons affichés dans la notification, dans cet ordre.
+      default:
+        - fait
+        - demain
+        - 1h
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Fait
+              value: fait
+            - label: Demain
+              value: demain
+            - label: Dans 1 h
+              value: 1h
+    filtre:
+      name: Quelles tâches
+      input:
+        pieces:
+          name: Seulement ces pièces
+          description: >-
+            Noms des pièces ou catégories séparés par des virgules, comme dans
+            l'app. Vide : toutes les tâches.
+          default: ""
+          selector:
+            text:
+        pieces_exclues:
+          name: Sauf ces pièces
+          description: >-
+            Utile si une autre automatisation s'occupe déjà de ces pièces.
+          default: ""
+          selector:
+            text:
+    moment:
+      name: Quand notifier
+      input:
+        silence:
+          name: Activer la plage silencieuse
+          description: Les rappels tombant dans la plage arrivent à sa fin.
+          default: false
+          selector:
+            boolean:
+        silence_debut:
+          name: Début du silence
+          default: "21:00:00"
+          selector:
+            time:
+        silence_fin:
+          name: Fin du silence
+          default: "07:00:00"
+          selector:
+            time:
+        personnes:
+          name: Seulement si quelqu'un est à la maison
+          description: >-
+            Le rappel attend le retour d'une de ces personnes. Vide : notifier
+            tout le temps.
+          default: []
+          selector:
+            entity:
+              multiple: true
+              filter:
+                - domain: person
+        relance:
+          name: Relancer toutes les
+          description: Tant que la tâche n'est ni faite ni reportée. 0 = pas de relance.
+          default: 0
+          selector:
+            number:
+              min: 0
+              max: 12
+              step: 0.5
+              unit_of_measurement: h
+    apparence:
+      name: Notification et actions en plus
+      input:
+        persistante:
+          name: Garder la notification après un appui
+          description: Elle disparaît quand la tâche est faite ou reportée.
+          default: true
+          selector:
+            boolean:
+        canal:
+          name: Canal Android
+          description: >-
+            Le son et la vibration se règlent par canal dans les paramètres
+            Android de l'app Home Assistant. Un nom différent par automatisation
+            permet un son différent.
+          default: Zugzug
+          selector:
+            text:
+        importance:
+          name: Importance
+          description: Prise en compte à la première notification du canal.
+          default: high
+          selector:
+            select:
+              options:
+                - label: Haute (son et bandeau)
+                  value: high
+                - label: Normale (son)
+                  value: default
+                - label: Basse (sans son)
+                  value: low
+        actions_en_plus:
+          name: Actions en plus
+          description: >-
+            Exécutées après l'envoi, par exemple une annonce sur une enceinte.
+            La variable « tache » contient nom, piece, note et retard.
+          default: []
+          selector:
+            action:
+
+mode: queued
+max: 100
+
+triggers:
+  - trigger: event
+    event_type: zugzug_rappel
+    id: rappel
+  - trigger: event
+    event_type: mobile_app_notification_action
+    id: bouton
+  - trigger: event
+    event_type: zugzug_traitee
+    id: traitee
+  - trigger: time
+    at: !input silence_fin
+    id: reprise
+  - trigger: state
+    entity_id: !input personnes
+    to: home
+    id: reprise
+
+variables:
+  telephones: !input telephones
+  boutons: !input boutons
+  pieces: !input pieces
+  pieces_exclues: !input pieces_exclues
+  silence: !input silence
+  silence_debut: !input silence_debut
+  silence_fin: !input silence_fin
+  personnes: !input personnes
+  relance: !input relance
+  persistante: !input persistante
+  canal: !input canal
+  importance: !input importance
+  tache: "{{ trigger.event.data if trigger.platform == 'event' else {} }}"
+
+actions:
+  - choose:
+      # 1. Un rappel arrive de l'add-on
+      - conditions:
+          - condition: trigger
+            id: rappel
+          - condition: template
+            value_template: >-
+              {% set p = tache.piece | default('') | lower | trim %}
+              {% set oui = pieces.split(',') | map('trim') | map('lower') | reject('eq', '') | list %}
+              {% set non = pieces_exclues.split(',') | map('trim') | map('lower') | reject('eq', '') | list %}
+              {{ (oui | count == 0 or p in oui) and p not in non }}
+          - condition: template
+            value_template: >-
+              {% set n = now().strftime('%H:%M:%S') %}
+              {% if not silence or silence_debut == silence_fin %}true
+              {% elif silence_debut < silence_fin %}{{ not (silence_debut <= n < silence_fin) }}
+              {% else %}{{ silence_fin <= n < silence_debut }}{% endif %}
+          - condition: template
+            value_template: >-
+              {{ personnes | count == 0 or
+                 personnes | select('is_state', 'home') | list | count > 0 }}
+        sequence:
+          - repeat:
+              for_each: "{{ telephones }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  data:
+                    title: "{{ tache.nom }}"
+                    message: >-
+                      {% set r = tache.retard | int(0) %}
+                      {{- 'Encore du travail ? ' -}}
+                      {{- 'À faire aujourd\'hui.' if r == 0 else r ~ (' jours' if r > 1 else ' jour') ~ ' de retard.' -}}
+                      {{- '\n' ~ tache.note if tache.note else '' -}}
+                    data:
+                      tag: "zugzug_{{ tache.id }}"
+                      group: zugzug
+                      channel: "{{ canal }}"
+                      importance: "{{ importance }}"
+                      ttl: 0
+                      priority: high
+                      sticky: "{{ 'true' if persistante else 'false' }}"
+                      notification_icon: mdi:broom
+                      clickAction: "{{ tache.lien or '/' }}"
+                      url: "{{ tache.lien or '/' }}"
+                      actions: >-
+                        {% set noms = {'fait': 'Fait', 'demain': 'Demain', '1h': 'Dans 1 h'} %}
+                        {% set ns = namespace(l=[]) %}
+                        {% for b in boutons %}
+                        {% set ns.l = ns.l + [{'action': 'zugzug_' ~ b ~ '_' ~ tache.id, 'title': noms[b]}] %}
+                        {% endfor %}
+                        {{ ns.l }}
+          - event: zugzug_commande
+            event_data:
+              commande: notifiee
+              id: "{{ tache.id }}"
+              relance_minutes: "{{ (relance | float(0) * 60) | int }}"
+          - choose: []
+            default: !input actions_en_plus
+
+      # 2. Un bouton de la notification est touché
+      - conditions:
+          - condition: trigger
+            id: bouton
+          - condition: template
+            value_template: >-
+              {{ tache.action | default('') is match('zugzug_(fait|demain|1h)_[a-z0-9]+$') }}
+        sequence:
+          - event: zugzug_commande
+            event_data:
+              commande: "{{ tache.action.split('_')[1] }}"
+              id: "{{ tache.action.split('_')[2] }}"
+
+      # 3. La tâche est faite, reportée ou modifiée : retirer la notification
+      - conditions:
+          - condition: trigger
+            id: traitee
+        sequence:
+          - repeat:
+              for_each: "{{ telephones }}"
+              sequence:
+                - action: "notify.mobile_app_{{ device_attr(repeat.item, 'name') | slugify }}"
+                  data:
+                    message: clear_notification
+                    data:
+                      tag: "zugzug_{{ tache.id }}"
+
+      # 4. Fin du silence ou retour à la maison : redemander les rappels en attente
+      - conditions:
+          - condition: trigger
+            id: reprise
+        sequence:
+          - event: zugzug_commande
+            event_data:
+              commande: rappeler

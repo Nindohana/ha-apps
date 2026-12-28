@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Zugzug</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@font-face{font-family:Gabarito;src:url(gabarito.woff2) format("woff2");font-weight:400 900;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16150f);--ink:light-dark(#1b1a14,#f6f2e2);--soft:light-dark(#625f50,#b5b09a);--line:light-dark(#e6e2d2,#36332a);--sun:light-dark(#ffd52e,#f0c419);--on:#1b1a14;--act:light-dark(#1746d1,#8facff);--onact:light-dark(#fff,#10183a);--late:light-dark(#c4260f,#ff8d78);--field:light-dark(#f6f3e6,#25231a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Gabarito,"Trebuchet MS",sans-serif;overflow-x:clip}
+.in{max-width:900px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2,p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border:0;border-radius:12px;background:var(--field);padding:0 16px;font-weight:500}
+button.go{background:var(--act);color:var(--onact);font-weight:700}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--sun);color:var(--on);padding-block:20px 22px}
+header .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+header .top p{font-weight:700}
+header button.go{background:var(--on);color:#fff}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:800;margin:14px 0 6px;text-wrap:balance}
+#sub{min-height:24px;margin-bottom:16px;font-size:17px;font-weight:500}
+#week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+#week button{color:var(--on);background:#ffffff80;min-height:132px;padding:8px 5px;display:flex;flex-direction:column;align-items:stretch;gap:3px;text-align:center;border-radius:10px;overflow:hidden}
+#week button:focus-visible{outline-color:#1b1a14}
+#week button[aria-pressed=true]{background:#fff}
+#week small{font-size:13px;line-height:1.1}
+#week b{font-size:22px;line-height:1.1;margin-bottom:4px}
+#week i{font-style:normal;font-size:13px;font-weight:500;line-height:20px;height:20px;background:#1746d1;color:#fff;border-radius:5px;padding:0 5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+#week i.late{background:#b3200b}
+#week em{font-style:normal;font-size:13px}
+@media(max-width:600px){#week i{height:9px;font-size:0;border-radius:4px}#week button{min-height:112px}}
+</style>
+<header><div class="in">
+<div class="top"><p>Zugzug</p><button class="go" id="add">Ajouter</button></div>
+<h1 id="head" aria-live="polite">Chargement…</h1>
+<p id="sub"></p>
+<div id="week" aria-label="Les sept prochains jours"></div>
+</div></header>
+
+<style>
+main{padding-block:18px 110px}
+#rooms{display:flex;flex-wrap:wrap;gap:8px}
+#rooms button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+section h2{font-size:21px;font-weight:700;margin:26px 0 4px}
+section.late h2{color:var(--late)}
+.t{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ck{width:44px;padding:0;border-radius:50%;background:none;border:3px solid var(--act);color:var(--act);display:grid;place-items:center}
+.ck svg{opacity:0;width:22px}.ck:hover svg,.ck:focus-visible svg{opacity:1}
+.ck.on{background:var(--act);color:var(--onact)}.ck.on svg{opacity:1}
+.op{background:none;text-align:left;padding:4px 0;border-radius:6px;font-weight:400}
+.op b{display:block;font-size:18px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.op span{display:block;color:var(--soft);font-size:15px}
+.op .w{color:var(--ink);font-weight:500}
+.late .op .w{color:var(--late)}
+.ed{font-size:15px;padding:0 14px}
+.acts{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px}
+.acts button{min-height:50px;padding:6px 12px}
+#empty{padding:26px 0}
+#empty h2{font-size:26px;line-height:1.15}
+#empty p{color:var(--soft);margin:8px 0 18px;max-width:60ch}
+#ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
+#ideas button{text-align:left;padding:12px 16px}
+#ideas b,#ideas span{display:block}#ideas span{color:var(--soft);font-size:15px;font-weight:400}
+#foot{color:var(--soft);font-size:15px;margin-top:30px}
+#foot{margin-bottom:12px}
+.bt{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;background:var(--field);color:inherit;font-weight:500;text-decoration:none}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 18px;display:flex;align-items:center;gap:14px;min-height:60px}
+#toast button{background:none;text-decoration:underline;font-weight:700}
+</style>
+<main class="in">
+<div id="rooms" aria-label="Filtrer par pièce"></div>
+<div id="empty" hidden><h2>Quelle est la première tâche à ne plus oublier ?</h2><p>Pars d'une idée ci-dessous, tu pourras changer son rythme avant de l'enregistrer.</p><div id="ideas"></div></div>
+<div id="list"></div>
+<p id="foot">Chaque tâche est rappelée à son heure, puis chaque jour tant qu'elle n'est pas faite. <span id="ha"></span></p>
+<div class="b"><a class="bt" href="api/export" download="zugzug-taches.json">Exporter</a><button id="imp">Importer</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+</main>
+<div id="toast" role="status" hidden><span id="msg"></span><button id="undo">Annuler</button></div>
+
+<style>
+dialog{border:0;border-radius:20px;padding:0;width:min(540px,calc(100% - 20px));max-height:calc(100% - 20px);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}
+form{padding:20px;display:grid;gap:16px}
+form h2{font-size:26px;line-height:1.1}
+label,fieldset{display:grid;gap:6px;font-weight:500;border:0;padding:0;margin:0}
+legend{padding:0;margin-bottom:6px}
+form input:not([type=radio],[type=checkbox]),select,textarea{width:100%;min-height:46px;border:1px solid var(--line);background:var(--field);border-radius:10px;padding:8px 12px;font-size:16px;font-weight:400}
+.r{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{position:relative;flex:1 1 auto;min-height:44px;display:grid;place-items:center;text-align:center;background:var(--field);border-radius:10px;padding:4px 10px;cursor:pointer}
+.seg input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.seg label:has(:checked){background:var(--act);color:var(--onact)}
+.seg label:has(:focus-visible){outline:3px solid var(--act);outline-offset:2px}
+.hint{font-size:15px;color:var(--soft);font-weight:400}
+.b{display:flex;flex-wrap:wrap;gap:8px}
+.b .go{flex:1}
+#del{color:var(--late)}
+#err{color:var(--late)}
+</style>
+<dialog id="dlg" aria-labelledby="ft"><form id="f" method="dialog">
+<h2 id="ft">Nouvelle tâche</h2>
+<label>Tâche<input id="name" maxlength="80" autocomplete="off" required></label>
+<label>Pièce ou catégorie<input id="room" maxlength="30" list="rl" autocomplete="off" placeholder="Facultatif"><datalist id="rl"></datalist></label>
+<div class="r"><label>Répétition<select id="unit"><option value="once">Une seule fois</option><option value="day">En jours</option><option value="week">En semaines</option><option value="month">En mois</option><option value="year">En années</option></select></label>
+<label id="evl">Tous les combien<input id="every" type="number" min="1" max="99" inputmode="numeric" value="1"></label></div>
+<fieldset id="modes"><legend>Prochaine fois calculée</legend><div class="seg"><label><input type="radio" name="mode" id="m-date" value="date">À date fixe</label><label><input type="radio" name="mode" id="m-done" value="done">Après l'avoir faite</label></div><span class="hint" id="mh"></span></fieldset>
+<fieldset id="daysf"><legend>Quels jours</legend><div class="seg" id="days"></div></fieldset>
+<label>Prochaine date<input id="due" type="date" required></label>
+<fieldset><legend>Rappel sur le téléphone</legend><div class="seg"><label><input type="radio" name="slot" id="s-oui" value="oui">À une heure précise</label><label><input type="radio" name="slot" id="s-no" value="aucun">Aucun</label></div><input id="heure" type="time" aria-label="Heure du rappel"></fieldset>
+<label>Note<textarea id="note" rows="2" maxlength="500" placeholder="Référence du filtre, produit à utiliser…"></textarea></label>
+<p class="hint" id="hist"></p><p id="err" role="alert" hidden></p>
+<div class="b" id="more"><button type="button" id="skip">Passer cette fois</button><button type="button" id="pause">Mettre en pause</button><button type="button" id="del">Supprimer</button></div>
+<div class="b"><button type="button" id="cancel">Fermer</button><button class="go" id="save">Enregistrer</button></div>
+</form></dialog>
+
+<script src="logic.js"></script>
+<script>
+const {P,K,addD,diff,dow,after,occ,act:agir}=L;
+{
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const J=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'],F=(s,o)=>P(s).toLocaleDateString('fr-FR',o);
+const tick='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l5 5 9-11"/></svg>';
+const ideas=[['Sortir les poubelles','Extérieur','week',1,'date'],['Nettoyer les filtres de la clim','Entretien','month',2,'done'],['Passer l\'aspirateur','Séjour','week',1,'done'],['Changer les draps','Chambre','week',2,'done'],['Tester les détecteurs de fumée','Entretien','month',6,'date'],['Dégivrer le congélateur','Cuisine','year',1,'done']];
+const plural={day:['jour','jours'],week:['semaine','semaines'],month:['mois','mois'],year:['an','ans']};
+let T=[],ready=false,col=null,room='',day='',cur=null,un=null,tt,busy=new Set,sel='';
+const now=()=>K(new Date());
+function rhythm(t){if(t.unit==='once')return'Une fois';const n=t.every,p=plural[t.unit];
+ if(t.mode==='done')return n+' '+p[n>1?1:0]+' après';
+ if(t.unit==='week'&&t.days?.length){const d=t.days.length===7?'Tous les jours':t.days.map(x=>J[x]).join(', ');return n>1?d+', toutes les '+n+' semaines':(t.days.length===7?d:'Chaque '+d)}
+ if(n===1)return{day:'Tous les jours',week:'Toutes les semaines',month:'Tous les mois',year:'Tous les ans'}[t.unit];
+ return(t.unit==='week'?'Toutes les ':'Tous les ')+n+' '+p[1]}
+const hm=x=>new Date(x).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}).replace(':',' h ');
+function when(t,d){if(!t.done&&!t.paused&&t.snooze>Date.now())return'Reportée à '+hm(t.snooze);if(t.done)return'Faite';if(t.paused)return'En pause';const n=diff(t.due,d);
+ return n<-1?-n+' jours de retard':n===-1?'Hier':n===0?'Aujourd\'hui':n===1?'Demain':n<7?F(t.due,{weekday:'long'}):F(t.due,{day:'numeric',month:'short',...(t.due.slice(0,4)!==d.slice(0,4)&&{year:'numeric'})})}
+function draw(){const d=now(),end=addD(d,6),f=document.activeElement?.id;
+ const live=T.filter(t=>!t.done&&!t.paused),n=live.filter(t=>t.due<=d).length;
+ $('head').textContent=!ready?'Chargement…':!T.length?'Zugzug !':n?'Encore du travail ?':'Travail terminé !';
+ $('sub').textContent=!ready?'':!T.length?'Ajoute ta première tâche.':n?n+(n>1?' tâches':' tâche')+' à faire aujourd\'hui.':'Plus rien à faire aujourd\'hui.';
+ $('week').innerHTML=[0,1,2,3,4,5,6].map(i=>{const x=addD(d,i),l=live.filter(t=>occ(t,d,end).includes(x));
+  return`<button id="d${i}" data-d="${x}" aria-pressed="${day===x}" aria-label="${F(x,{weekday:'long',day:'numeric',month:'long'})}, ${l.length} tâche${l.length>1?'s':''}"><small>${i?F(x,{weekday:'short'}):'Auj.'}</small><b>${P(x).getDate()}</b>${l.slice(0,3).map(t=>`<i class="${t.due<d&&!i?'late':''}">${E(t.name)}</i>`).join('')}${l.length>3?`<em>+${l.length-3}</em>`:''}</button>`}).join('');
+ const R=[...new Set(T.map(t=>t.room).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));if(!R.includes(room))room='';if(day&&(day<d||day>end))day='';
+ $('rooms').hidden=!R.length;$('rooms').innerHTML=['',...R].map((r,i)=>`<button id="r${i}" data-r="${E(r)}" aria-pressed="${room===r}">${E(r||'Tout')}</button>`).join('');
+ $('rl').innerHTML=R.map(r=>`<option value="${E(r)}">`).join('');
+ $('empty').hidden=!ready||!!T.length;
+ let L=T.filter(t=>!room||t.room===room).sort((a,b)=>a.due<b.due?-1:a.due>b.due?1:a.name.localeCompare(b.name,'fr'));
+ const G=day?[[F(day,{weekday:'long',day:'numeric',month:'long'}),t=>occ(t,d,end).includes(day)]]:[['En retard',t=>!t.done&&!t.paused&&t.due<d,'late'],['Aujourd\'hui',t=>!t.done&&!t.paused&&t.due===d],['Cette semaine',t=>!t.done&&!t.paused&&t.due>d&&t.due<=end],['Plus tard',t=>!t.done&&!t.paused&&t.due>end],['En pause',t=>!t.done&&t.paused],['Terminées',t=>t.done]];
+ $('list').innerHTML=G.map(([h,q,c])=>{const l=L.filter(q);return!l.length&&!day?'':`<section class="${c||''}"><h2>${E(h)}</h2>${l.map(t=>`<div class="t"><button class="ck ${t.done?'on':''}" id="c-${E(t.id)}" data-c="${E(t.id)}" aria-label="${t.done?'Remettre à faire':'Marquer comme faite'} : ${E(t.name)}">${tick}</button><button class="op" id="o-${E(t.id)}" data-o="${E(t.id)}" aria-expanded="${sel===t.id}"><b>${E(t.name)}</b><span class="w">${E(when(t,d))}</span><span>${E([rhythm(t),t.room,t.done?'':t.heure?'rappel à '+t.heure.replace(':',' h '):'sans rappel'].filter(Boolean).join(' · '))}</span></button><button class="ed" id="e-${E(t.id)}" data-e="${E(t.id)}" aria-label="Modifier : ${E(t.name)}">Modifier</button>${sel===t.id?`<div class="acts">${(t.done?[['fait','Remettre à faire']]:t.paused?[['reprendre','Reprendre']]:t.due<=d?[['1h','Reporter dans 1 h'],['demain','Reporter à demain'],['fait','Fait']]:[['demain','Reporter d\'un jour'],['fait','Fait']]).map(([a,l])=>`<button id="a-${a}" data-a="${a}" class="${a==='fait'?'go':''}">${l}</button>`).join('')}</div>`:''}</div>`).join('')||'<p class="hint">Rien ce jour-là.</p>'}</section>`}).join('');
+ if(f&&!$('dlg').open)$(f)?.focus()}
+$('ideas').innerHTML=ideas.map((x,i)=>`<button id="i${i}" data-i="${i}"><b>${E(x[0])}</b><span>${E(rhythm({unit:x[2],every:x[3],mode:x[4]}))}</span></button>`).join('');
+function toast(m,u){$('msg').textContent=m;un=u||null;$('undo').hidden=!u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,8000)}
+async function put(t,m,old){if(!col){toast('Pas encore connecté, réessaie dans un instant.');return false}if(busy.has(t.id))return false;busy.add(t.id);
+ try{await col.set(t);if(m)toast(m,old&&(()=>put(old,'Annulé')));return true}catch(e){toast(e.message==='409'?'Cette tâche vient de changer ailleurs. Liste rechargée, réessaie.':'Non enregistré. Vérifie la connexion et réessaie.');return false}finally{busy.delete(t.id)}}
+const move=(t,n)=>({...t,next:n,due:n,snooze:0});
+function finish(t){const d=now();if(t.done)return put({...t,done:false,...move(t,d),done:false},'Remise à faire',t);
+ const x={...t,...agir(t,'fait',Date.now())};
+ return put(x,x.done?'Travail terminé !':'Travail terminé ! Prochaine fois : '+F(x.due,{weekday:'long',day:'numeric',month:'long'}),t)}
+const val=n=>document.querySelector(`[name=${n}]:checked`)?.value,pick=(n,v)=>document.querySelectorAll(`[name=${n}]`).forEach(e=>e.checked=e.value===v);
+$('days').innerHTML=J.map((j,i)=>`<label><input type="checkbox" id="j${i}" value="${i}" aria-label="${j}">${j.slice(0,3)}</label>`).join('');
+const getDays=()=>[0,1,2,3,4,5,6].filter(i=>$('j'+i).checked);
+function sync(){$('heure').hidden=val('slot')!=='oui';const u=$('unit').value,o=u==='once',m=val('mode');$('evl').hidden=$('modes').hidden=o;$('daysf').hidden=u!=='week'||m!=='date';
+ $('mh').textContent=m==='done'?'Le délai repart du jour où tu la coches.':'Le calendrier ne bouge pas, même si tu la fais en retard.'}
+const read=()=>({name:$('name').value.trim(),room:$('room').value.trim(),unit:$('unit').value,every:Math.min(99,Math.max(1,parseInt($('every').value)||1)),mode:val('mode'),days:getDays(),due:$('due').value,heure:val('slot')==='oui'?$('heure').value||'18:30':'',note:$('note').value.trim()});
+function fill(t){$('name').value=t.name;$('room').value=t.room||'';$('unit').value=t.unit;$('every').value=t.every;pick('mode',t.mode);pick('slot',t.heure?'oui':'aucun');$('heure').value=t.heure||'18:30';for(let i=0;i<7;i++)$('j'+i).checked=!!t.days?.includes(i);$('due').value=t.due;$('note').value=t.note||'';sync()}
+function open(t,id){cur=id||null;const o=T.find(x=>x.id===cur);fill(t);$('ft').textContent=cur?'Modifier la tâche':'Nouvelle tâche';$('more').hidden=!o;$('err').hidden=true;
+ if(o){$('skip').hidden=o.done||o.paused;if(o.unit==='once')$('skip').hidden=true;$('pause').hidden=!!o.done;$('pause').textContent=o.paused?'Reprendre':'Mettre en pause'}
+ $('hist').hidden=!o?.history?.length;$('hist').textContent=o?.history?.length?'Dernières fois : '+o.history.slice(0,5).map(x=>F(x,{day:'numeric',month:'short',year:'numeric'})).join(', '):'';
+ $('dlg').showModal();if(!cur)$('name').focus()}
+const blank=()=>({name:'',room,unit:'week',every:1,mode:'date',days:[],due:day||now(),heure:'18:30',note:''});
+$('add').onclick=()=>open(blank());
+$('ideas').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const x=ideas[b.dataset.i];open({...blank(),name:x[0],room:x[1],unit:x[2],every:x[3],mode:x[4]})};
+$('week').onclick=e=>{const b=e.target.closest('[data-d]');if(b){day=day===b.dataset.d?'':b.dataset.d;draw()}};
+$('rooms').onclick=e=>{const b=e.target.closest('[data-r]');if(b){room=b.dataset.r;draw()}};
+$('list').onclick=e=>{const c=e.target.closest('[data-c]'),o=e.target.closest('[data-o]'),m=e.target.closest('[data-e]'),a=e.target.closest('[data-a]');
+ if(m){const t=T.find(x=>x.id===m.dataset.e);if(t)open(t,t.id)}
+ else if(a){const t=T.find(x=>x.id===sel),k=a.dataset.a;if(!t)return;sel='';draw();
+  if(k==='fait')finish(t);else if(k==='reprendre')toggle(t);
+  else{const x={...t,...agir(t,k,Date.now())};put(x,'Reportée à '+(k==='1h'?hm(x.snooze):F(x.due,{weekday:'long',day:'numeric',month:'long'}))+'.',t)}}
+ else if(c){const t=T.find(x=>x.id===c.dataset.c);if(t)finish(t)}else if(o){sel=sel===o.dataset.o?'':o.dataset.o;draw()}};
+$('undo').onclick=()=>{const u=un;$('toast').hidden=true;u?.()};
+$('f').onchange=sync;$('cancel').onclick=()=>$('dlg').close();
+$('f').onsubmit=async e=>{e.preventDefault();const v=read(),o=T.find(x=>x.id===cur);if(!v.name||!v.due)return;
+ if(v.unit!=='week'||v.mode!=='date')v.days=[];
+ if(v.days.length){let i=0;while(!v.days.includes(dow(v.due))&&i++<7)v.due=addD(v.due,1)}
+ const moved=!o||v.due!==o.due||v.unit!==o.unit||v.mode!==o.mode||String(v.days)!==String(o.days||[]);
+ const t={history:[],paused:false,done:false,created:now(),...(o||{}),...v,id:cur||'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)};
+ if(moved){t.snooze=0;t.next=v.due;t.dom=P(v.due).getDate();if(o&&v.due!==o.due)t.done=false}
+ $('save').disabled=true;const ok=await put(t,o?'Modifiée.':'Ajoutée pour '+F(t.due,{weekday:'long',day:'numeric',month:'long'})+'.',o);$('save').disabled=false;
+ if(ok)$('dlg').close();else{$('err').textContent='Non enregistré. Vérifie la connexion et réessaie.';$('err').hidden=false}};
+const act=(id,fn)=>$(id).onclick=()=>{const t=T.find(x=>x.id===cur);$('dlg').close();if(t)fn(t)};
+act('skip',t=>{const n=after(t,now());put(move(t,n),'Passée. Prochaine fois : '+F(n,{day:'numeric',month:'long'}),t)});
+const toggle=t=>{const d=now();let x={...t,paused:!t.paused,snooze:0};if(t.paused&&t.due<d)x=t.mode==='date'&&t.unit!=='once'?{...x,...(n=>({next:n,due:n}))(after(t,addD(d,-1)))}:{...x,next:d,due:d};put(x,t.paused?'Reprise.':'En pause, plus de rappel.',t)};act('pause',toggle);
+act('del',async t=>{try{await col.del(t.id);toast('Supprimée.',()=>put(t,'Restaurée.'))}catch(e){toast('Non supprimée. Réessaie.')}});
+let sig='';
+const api=async(u,m,b)=>{const r=await fetch('api/taches'+u,{method:m||'GET',headers:b?{'content-type':'application/json'}:{},body:b&&JSON.stringify(b)});if(!r.ok){if(r.status===409)await lire();throw new Error(r.status)}return r.json()};
+async function lire(){try{const o=await api('');T=o.tasks;$('ha').textContent=o.connecte?'':'Home Assistant ne répond pas : les rappels reprendront à son retour.';const x=JSON.stringify(o)+now()+T.filter(t=>t.snooze>Date.now()).length;ready=true;if(x!==sig){sig=x;draw()}}
+ catch(e){if(!ready)$('head').textContent='Add-on injoignable. Vérifie qu\'il est démarré.'}}
+// une annulation repart de la version actuelle ; une vraie modification, de celle affichée
+col={set:async t=>{const c=T.find(x=>x.id===t.id);await api('/'+t.id,'PUT',{...t,rev:c?c.rev:0});await lire()},del:async id=>{await api('/'+id,'DELETE');await lire()}};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const r=await fetch('api/import',{method:'POST',headers:{'content-type':'application/json'},body:await f.text()});if(!r.ok)throw 0;const n=(await r.json()).importees;await lire();toast(n+(n>1?' tâches importées.':' tâche importée.'))}
+ catch{toast('Import refusé : ce fichier ne vient pas de Zugzug ou il est abîmé.')}};
+draw();lire();setInterval(()=>{if(!document.hidden)lire()},8000);addEventListener('visibilitychange',()=>{if(!document.hidden)lire()});
+}
+</script></body></html>
