@@ -32,13 +32,7 @@ h3{margin:18px 0 4px;font-size:15px;font-weight:700}
 .top .row{gap:12px;flex-wrap:nowrap;min-width:0}
 .top .btn{white-space:nowrap}
 html{overflow-x:clip}
-.hl{display:flex;align-items:center;gap:6px;min-width:0}
 .hchrono{font-family:var(--num);font-size:20px;font-weight:700;white-space:nowrap}
-.syn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;color:var(--floor-muted)}
-.syn svg{width:17px;height:17px}
-.syn.m-sync{color:#46d07f}.syn.m-offline{color:#ff7a80}
-.syn.m-connecting svg{animation:synspin 1.2s linear infinite}
-@keyframes synspin{to{transform:rotate(360deg)}}
 
 main{max-width:560px;margin:0 auto;padding:0 14px calc(116px + env(safe-area-inset-bottom,0px))}
 #v-machines,#v-history,#v-settings{padding-top:14px}
@@ -111,8 +105,10 @@ h3[class^=t-]{display:flex;align-items:center}
 .seg .chip[aria-pressed=true]{background:var(--accent);color:#fff}
 
 .pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-.pbtn{display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;min-height:88px;text-align:left;padding:14px;border-radius:18px;border:0;background:var(--soft);cursor:pointer;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
-.pbtn .tag{margin:0}
+.pbtn{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:56px;text-align:left;padding:8px 12px;border-radius:16px;border:0;background:var(--soft);cursor:pointer;font-size:15px;font-weight:700;line-height:1.2}
+.pbtn .nm{min-width:0;overflow-wrap:break-word}
+.pbtn .tag{flex:none;margin:0;font-size:12px}
+.pbtn .tag::before{margin-right:4px}
 
 #machinePanel h2{font-size:24px;font-weight:800}
 .inputs{display:grid;gap:14px;margin-top:14px}
@@ -162,13 +158,14 @@ h3+.li{border-top:0}
 #toast{position:fixed;left:50%;bottom:calc(98px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;width:max-content;max-width:90vw;background:var(--ink);color:var(--card);padding:12px 18px;border-radius:16px;font-size:15px;font-weight:600;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 
-@media(max-width:380px){.rest.done .hint{display:none}.top{gap:4px}.hl{gap:4px}.syn{width:22px}.top .row{gap:7px}.top h1{font-size:17px}.hchrono{font-size:15px}.top .btn{padding:0 11px;font-size:13px}.rest .rtime{font-size:52px}.sedit input{width:54px}.stat b{font-size:19px}#sessCard svg{right:-20px}}
+@media(max-width:400px){.pbtn .tag{font-size:0}.pbtn .tag::before{margin:0}}
+@media(max-width:380px){.rest.done .hint{display:none}.top{gap:4px}.top .row{gap:7px}.top h1{font-size:17px}.hchrono{font-size:15px}.top .btn{padding:0 11px;font-size:13px}.rest .rtime{font-size:52px}.sedit input{width:54px}.stat b{font-size:19px}#sessCard svg{right:-20px}}
 </style>
 </head>
 <body>
 
 <div class="topwrap">
-<header class="top"><div class="hl"><h1>GymLog</h1><span id="badge" class="syn m-connecting" role="img" title="Connexion…" aria-label="Connexion…"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></span></div><div class="row"><span class="hchrono" id="sessTime" role="timer" aria-live="off" hidden>0:00</span><a class="btn small primary" id="btnGym" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=digifit.android.virtuagym.pro.fitnessparksuperclubnouvellecaledonie">Accès salle</a></div></header>
+<header class="top"><h1>GymLog</h1><div class="row"><span class="hchrono" id="sessTime" role="timer" aria-live="off" hidden>0:00</span><a class="btn small primary" id="btnGym" target="_blank" rel="noopener" href="https://play.google.com/store/apps/details?id=digifit.android.virtuagym.pro.fitnessparksuperclubnouvellecaledonie">Accès salle</a></div></header>
 </div>
 
 <main>
@@ -258,7 +255,7 @@ h3+.li{border-top:0}
   </div>
   <div class="card">
     <h2>Données</h2>
-    <p class="hint" id="syncInfo"></p>
+    <p class="hint" id="syncInfo" hidden>Home Assistant est injoignable : tes dernières séries sont gardées sur ce téléphone et partiront dès que possible.</p>
     <h3>Sauvegarde</h3>
     <p class="hint">Copie tout ton carnet sous forme de texte, ou colle une sauvegarde pour la restaurer. La restauration ajoute les séries sans effacer celles déjà présentes.</p>
     <textarea id="bakBox" aria-label="Texte de la sauvegarde" placeholder="Colle ta sauvegarde ici" spellcheck="false" autocomplete="off" style="margin-top:10px"></textarea>
@@ -349,14 +346,7 @@ function armConfirm(btn, label, fn){
 
 /* ---------- données : copie locale + serveur de l'add-on ---------- */
 var MINREV=0, REV=null, flushing=false, pulling=false;
-function setMode(m){
-  S.mode=m;
-  var t={connecting:'Connexion…',sync:'Synchronisé',offline:'Hors ligne'}[m];
-  var b=$('badge');b.className='syn m-'+m;b.title=t;b.setAttribute('aria-label',t);
-  $('syncInfo').textContent = m==='sync' ? 'Tes séances sont enregistrées dans Home Assistant et incluses dans ses sauvegardes.' :
-    m==='offline' ? 'Home Assistant est injoignable : tes séries restent sur ce téléphone et seront envoyées dès que possible.' :
-    'Connexion à Home Assistant en cours. Tu peux déjà saisir tes séries.';
-}
+function setMode(m){S.mode=m;$('syncInfo').hidden=m!=='offline'}
 async function api(path,body){
   var c=new AbortController(),to=setTimeout(function(){c.abort()},12000);
   try{
@@ -627,7 +617,7 @@ function renderPicker(){
     keys=keys.filter(function(k){return top.indexOf(k)>=0});
   }
   keys.forEach(function(k){
-    list.append(h('button',{class:'pbtn',onclick:function(){openMachine(k)}},S.machines[k].name,tagPill(S.machines[k].tag)));
+    list.append(h('button',{class:'pbtn',onclick:function(){openMachine(k)}},h('span',{class:'nm'},S.machines[k].name),tagPill(S.machines[k].tag)));
   });
   if(total>MAXP)list.append(h('button',{class:'btn',style:'grid-column:1/-1','aria-expanded':String(!!S.allPick),onclick:function(){S.allPick=!S.allPick;render()}},S.allPick?'Voir moins':'Voir toutes les machines ('+total+')'));
 }
