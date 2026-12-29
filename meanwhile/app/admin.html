@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Meanwhile, réglages</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0614);--ink:light-dark(#3a0a26,#ffe9e6);--soft:light-dark(#7a4c65,#d3a8b7);--field:light-dark(#fdeef0,#32101f);--line:light-dark(#f3d9e0,#4a1b34);--act:light-dark(#c9104c,#ff8297);--on:light-dark(#fff,#2a0718)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:24px 16px 80px}h1{font-size:30px;line-height:1.1;margin:0 0 6px}h2{font-size:21px;margin:36px 0 4px}p{margin:0 0 10px;color:var(--soft)}
+label{display:block;font-weight:600;margin-top:14px}input,select{display:block;width:100%;min-height:46px;margin-top:4px;padding:10px 14px;font:inherit;color:inherit;background:var(--field);border:2px solid transparent;border-radius:12px}
+input:focus,select:focus{outline:0;border-color:var(--act)}button{min-height:44px;padding:8px 18px;font:inherit;font-weight:600;color:inherit;background:var(--field);border:0;border-radius:22px;cursor:pointer}button.go{background:var(--act);color:var(--on)}
+button:focus-visible{outline:3px solid var(--act);outline-offset:2px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 14px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+article{border-top:1px solid var(--line);padding:18px 0}article b{font-size:18px}code{display:block;overflow-wrap:anywhere;background:var(--field);border-radius:12px;padding:12px 14px;margin:8px 0;font-size:14px}
+#msg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:22px;font-weight:600;width:max-content;max-width:calc(100% - 32px)}[hidden]{display:none!important}
+</style></head><body><main>
+<h1>Meanwhile</h1><p id="sum">Chargement…</p>
+<form id="f"><div class="two"><label>Toi<input id="n0" maxlength="20" required autocomplete="off"></label><label>Ton amie<input id="n1" maxlength="20" required autocomplete="off"></label></div>
+<label>Adresse de l'appli<input id="url" inputmode="url" placeholder="https://meanwhile.exemple.synology.me" autocomplete="off"></label>
+<label>Début d'une nouvelle journée<select id="hour"></select></label><p id="next" style="margin-top:6px"></p>
+<button class="go">Enregistrer</button></form>
+<h2>Les deux liens personnels</h2><p>Chacun ouvre le sien une fois sur son téléphone. Un lien donne accès à tout ce que voit cette personne : ne le partage qu'avec elle.</p>
+<div id="links"></div></main><div id="msg" role="status" hidden></div>
+<script>
+{const $=i=>document.getElementById(i);let D,sure=-1,t;
+const say=m=>{$('msg').textContent=m;$('msg').hidden=false;clearTimeout(t);t=setTimeout(()=>$('msg').hidden=true,4000)};
+const post=async(p,v)=>{const r=await fetch(p,{method:'POST',headers:{'x-mw':'1','content-type':'application/json'},body:JSON.stringify(v)}),o=await r.json().catch(()=>({}));if(!r.ok)throw new Error(o.error||'Non enregistré.');return o};
+$('hour').innerHTML=Array.from({length:24},(_,h)=>`<option value="${h}">${h} h</option>`).join('');
+function draw(form){if(form){$('n0').value=D.names[0].startsWith('Person ')?'':D.names[0];$('n1').value=D.names[1].startsWith('Person ')?'':D.names[1];$('url').value=D.url;$('hour').value=D.hour}
+ $('sum').textContent=D.days?`${D.days} jour${D.days>1?'s':''} dans le journal, ${D.photos} photo${D.photos>1?'s':''}.`:'Pas encore commencé.';
+ $('next').textContent='Prochaine journée : '+new Date(D.next).toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'})+` (heure de cet appareil). Fuseau de Home Assistant : ${D.zone}.`;
+ $('links').textContent='';D.links.forEach((l,i)=>{const a=document.createElement('article'),b=document.createElement('b'),n=document.createElement('p'),r=document.createElement('div');b.textContent=D.names[i];
+  n.textContent=D.devices[i]?`Notifications actives sur ${D.devices[i]} appareil${D.devices[i]>1?'s':''}.`:'Notifications pas encore activées.';r.className='row';a.append(b);
+  const url=D.url&&D.url+'/i/'+l,add=(t,f,go)=>{const x=document.createElement('button');x.textContent=t;if(go)x.className='go';x.onclick=f;r.append(x)};
+  if(url){const c=document.createElement('code');c.textContent=url;a.append(c);add('Copier',async()=>{try{await navigator.clipboard.writeText(url);say('Lien copié')}catch{const s=getSelection(),g=document.createRange();g.selectNodeContents(c);s.removeAllRanges();s.addRange(g);say(document.execCommand('copy')?'Lien copié':'Sélectionné : copie-le à la main')}},1)}
+  else{const p=document.createElement('p');p.textContent="Indique d'abord l'adresse de l'appli.";a.append(p)}
+  if(D.devices[i])add('Notification de test',async()=>{try{const o=await post('test',{i});say(o.sent?'Envoyée':'Aucun appareil ne l’a reçue')}catch(e){say(e.message)}});
+  add(sure===i?"Confirmer : l'ancien lien ne marchera plus":'Nouveau lien',async()=>{if(sure!==i){sure=i;return draw()}sure=-1;try{D=await post('link',{i});draw();say('Nouveau lien créé')}catch(e){say(e.message)}});
+  a.append(n,r);$('links').append(a)})}
+$('f').onsubmit=async e=>{e.preventDefault();try{D=await post('save',{names:[$('n0').value,$('n1').value],url:$('url').value,hour:+$('hour').value});draw(1);say('Enregistré')}catch(x){say(x.message)}};
+fetch('data').then(r=>r.json()).then(o=>{D=o;draw(1)}).catch(()=>say('Réglages injoignables. Recharge la page.'))}
+</script></body></html>
