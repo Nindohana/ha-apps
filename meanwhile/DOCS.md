@@ -38,12 +38,14 @@ Ouvre ensuite Meanwhile depuis l'écran d'accueil et touche **Turn on notificati
 
 ## Données
 
-- Tout est dans les données de l'add-on : `meanwhile.json` (réponses, scores), `settings.json` (liens, clés) et `photos/`. C'est inclus dans les sauvegardes Home Assistant.
+- Tout est dans les données de l'add-on : `meanwhile.json` (réponses, scores, dessins), `settings.json` (liens, clés) et `photos/`. C'est inclus dans les sauvegardes Home Assistant.
 - **Désinstaller l'add-on peut effacer ces données** : fais une sauvegarde avant.
 - Qui administre Home Assistant peut lire ces fichiers, y compris les réponses encore scellées.
 
 ## Bon à savoir
 
 - La nouvelle journée commence à la même seconde pour les deux personnes. L'heure se règle dans le fuseau de Home Assistant.
+- « Drawing for two » : on ne voit le début de l'autre qu'après avoir envoyé le sien, et le résultat qu'une fois les deux dessins terminés.
+- « Two halves » : les indices de l'autre personne ne quittent jamais l'add-on avant la fin de l'énigme.
 - Un jeu passe au suivant le lendemain du jour où les deux personnes l'ont terminé.
 - Ce qui est commencé (réponses, grilles, photos non envoyées) reste sur le téléphone jusqu'à l'envoi.

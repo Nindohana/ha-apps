@@ -1,6 +1,6 @@
 name: "Meanwhile"
 description: "Une appli privée pour deux : cinq questions et une photo par jour, quiz et jeux"
-version: "1.1.0"
+version: "1.2.0"
 slug: "meanwhile"
 url: "https://github.com/Nindohana/ha-apps"
 arch:
@@ -11,7 +11,7 @@ startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
-panel_icon: "mdi:heart-multiple"
+panel_icon: "mdi:set-center"
 panel_title: "Meanwhile"
 ports:
   8100/tcp: 8100

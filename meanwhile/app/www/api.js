@@ -17,6 +17,7 @@ async function look(){
  sub=await sw.pushManager.getSubscription();if(sub&&Notification.permission==='granted'){post('/api/push',{sub:sub.toJSON()}).catch(()=>{});return state='on'}
  return state='ask'}
 return{now:()=>Date.now()+skew,photo,maxBytes:9e5,
+ art:(n,i)=>'d/'+n+'-'+i+'.svg',
  async load(){const d=await call('/api/view'+(last?'?rev='+encodeURIComponent(last.tag):''));if(!d.same)last=d;return last},
  async act(type,v){if(type==='photo')v={...v,selfie:await send(v.selfie),front:await send(v.front)};return last=await post('/api/act',{type,v})},
  // the phone's position, only when asked for in Settings

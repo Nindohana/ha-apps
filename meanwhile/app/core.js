@@ -1,7 +1,7 @@
 // The rules of Meanwhile. The same file runs in the preview and, later, on the server.
 // view() only ever returns what one person is allowed to see: a sealed answer never leaves this file.
 (function(root,make){if(typeof module==='object')module.exports=make(require('./bank.js'),require('./puzzles.js'));else root.Core=make(root.Bank,root.Puz)})(this,(Bank,Puz)=>{
-const DAY=864e5,TRIES=6,MISS=4,GAMES=['dig','word','groups','mini','letters','sudoku'],DIGS=5,UNLISTED=75,DECKS=Object.values(Bank.decks);
+const DAY=864e5,TRIES=6,MISS=4,GAMES=['draw','half','dig','word','groups','mini','letters','sudoku'],DIGS=5,UNLISTED=75,DECKS=Object.values(Bank.decks);
 let words=null; // Set of accepted guesses for the daily word; null accepts any five letters
 const err=m=>{const e=new Error(m);e.user=true;throw e};
 const mod=(a,n)=>((a%n)+n)%n,pick=(l,i)=>l[mod(i,l.length)];
@@ -61,10 +61,10 @@ const RANKS=[[0,'Warming up'],[.08,'Nice'],[.2,'Lovely'],[.35,'Brilliant'],[.55,
 const rank=(s,t)=>RANKS.filter(r=>s>=r[0]*t).pop()[1];
 
 // a puzzle stays until both have finished it; the next one then comes with the next day
-const EMPTY={dig:()=>[[],[]],word:()=>[[],[]],groups:()=>[[],[]],mini:()=>[null,null],sudoku:()=>[null,null],letters:()=>[{w:[],end:false},{w:[],end:false}]};
+const EMPTY={draw:()=>[{},{}],half:()=>[{put:[],bad:[]},{put:[],bad:[]}],dig:()=>[[],[]],word:()=>[[],[]],groups:()=>[[],[]],mini:()=>[null,null],sudoku:()=>[null,null],letters:()=>[{w:[],end:false},{w:[],end:false}]};
 const game=(S,g)=>S.games[g]||(S.games[g]={n:0,p:EMPTY[g](),day:null,last:null});
-const ended={dig:(n,p)=>p.length>=DIGS,word:(n,p)=>over(p,secret(n)),groups:(n,p)=>groupState(n,p).done,mini:(n,p)=>!!p,sudoku:(n,p)=>!!p,letters:(n,p)=>p.end};
-const isDone=(G,g,i)=>ended[g](G.n,G.p[i]);
+const ended={draw:(n,p)=>!!p.f,half:(n,p,all)=>all[0].put.length+all[1].put.length>=12,dig:(n,p)=>p.length>=DIGS,word:(n,p)=>over(p,secret(n)),groups:(n,p)=>groupState(n,p).done,mini:(n,p)=>!!p,sudoku:(n,p)=>!!p,letters:(n,p)=>p.end};
+const isDone=(G,g,i)=>ended[g](G.n,G.p[i],G.p);
 function roll(S,today){for(const g of GAMES){const G=game(S,g);if(G.day!==null&&today>G.day){G.last={n:G.n,p:G.p};G.n++;G.p=EMPTY[g]();G.day=null;S.rev++}}}
 // what a finished puzzle comes down to
 // dig: name one thing nobody thinks of. Lists go from the most popular answer to the rarest, and the rank gives the depth in metres.
@@ -82,20 +82,64 @@ function find(list,t){const w=bare(t),k=w.join('');if(!k)return null;
  const max=k.length<5?0:k.length<8?1:2;if(!max)return null;let d=max+1;for(const x of list)for(const y of x.k){const z=y.join('');if(z.length<5)continue;const e=apart(k,z,max);if(e<d){d=e;best=x}}return best}
 const deep=(r,n)=>Math.max(2,Math.round(100*(r/(n-1))**.75));
 const depth=a=>a.no?0:a.d,shown=a=>a&&{t:a.t,d:depth(a),un:!!a.un,no:!!a.no};
-const outcome={dig:(n,p)=>({won:true,x:p.reduce((s,a)=>s+depth(a),0)}),word:(n,p)=>p.includes(secret(n))?{won:true,x:p.length}:{won:false},groups:(n,p)=>{const s=groupState(n,p);return{won:s.won,x:s.miss}},mini:(n,p)=>({won:true,...p}),sudoku:(n,p)=>({won:true,...p}),
+const outcome={draw:(n,p)=>({won:true,x:p.t||''}),half:(n,p)=>({won:true,x:p.put.length,miss:p.bad.length}),dig:(n,p)=>({won:true,x:p.reduce((s,a)=>s+depth(a),0)}),word:(n,p)=>p.includes(secret(n))?{won:true,x:p.length}:{won:false},groups:(n,p)=>{const s=groupState(n,p);return{won:s.won,x:s.miss}},mini:(n,p)=>({won:true,...p}),sudoku:(n,p)=>({won:true,...p}),
  letters:(n,p)=>{const t=sum(setOf(n).words),x=sum(p.w);return{won:true,x,words:p.w.length,rank:rank(x,t)}}};
-const answer={dig:(n,p)=>({digs:digsOf(n).map((q,i)=>({q:q.q,a:p.map(x=>shown(x[i]))}))}),word:n=>({word:secret(n)}),groups:n=>({groups:board(n).G.map((g,lv)=>({t:g[0],w:g[1],lv}))}),mini:()=>({}),sudoku:()=>({}),letters:(n,p)=>({words:setOf(n).words,found:[...new Set([...p[0].w,...p[1].w])]})};
+const answer={draw:()=>({}),half:n=>({table:halfTable(n)}),dig:(n,p)=>({digs:digsOf(n).map((q,i)=>({q:q.q,a:p.map(x=>shown(x[i]))}))}),word:n=>({word:secret(n)}),groups:n=>({groups:board(n).G.map((g,lv)=>({t:g[0],w:g[1],lv}))}),mini:()=>({}),sudoku:()=>({}),letters:(n,p)=>({words:setOf(n).words,found:[...new Set([...p[0].w,...p[1].w])]})};
+const begun={letters:p=>p.w.length>0,draw:p=>!!p.s,half:p=>p.put.length+p.bad.length>0};
 function playView(S,me){const you=1-me,o={};
  for(const g of GAMES){const G=game(S,g),n=G.n,p=G.p[me],q=G.p[you],done=isDone(G,g,me),theirs=isDone(G,g,you),L=G.last;
-  const v=o[g]={n,done,theirsDone:theirs,mine:done?outcome[g](n,p):null,theirs:done&&theirs?outcome[g](n,q):null,on:g==='letters'?p.w.length>0:!!(p&&p.length),theirsOn:g==='letters'?q.w.length>0:!!(q&&q.length),
+  const v=o[g]={n,done,theirsDone:theirs,mine:done?outcome[g](n,p):null,theirs:done&&theirs?outcome[g](n,q):null,on:begun[g]?begun[g](p):!!(p&&p.length),theirsOn:begun[g]?begun[g](q):!!(q&&q.length),
    last:L&&{n:L.n,mine:outcome[g](L.n,L.p[me]),theirs:outcome[g](L.n,L.p[you]),...answer[g](L.n,L.p)}};
   if(g==='dig')Object.assign(v,{digs:digsOf(n).map((d,i)=>i<=p.length||done?{q:d.q,mine:shown(p[i])||null,theirs:done&&theirs?shown(q[i]):null,...(i<p.length?{top:d.a[0].t,low:d.a[d.a.length-1].t,rank:p[i].r,of:d.a.length}:{})}:{}),count:p.length,theirCount:q.length});
+  if(g==='draw')Object.assign(v,drawView(n,p,q,me,done&&theirs));
+  if(g==='half')Object.assign(v,halfView(n,G.p,me,done));
   if(g==='word'){const s=secret(n),r=l=>l.map(x=>({g:x,m:mark(x,s)}));Object.assign(v,{tries:TRIES,rows:r(p),secret:done?s:null,theirRows:done&&theirs?r(q):null})}
   if(g==='groups')Object.assign(v,groupState(n,p),{max:MISS});
   if(g==='mini'){const M=pick(Puz.minis,n);Object.assign(v,{grid:M[0],clues:M.slice(1)})}
   if(g==='sudoku')Object.assign(v,sudoku(n));
   if(g==='letters'){const s=setOf(n);Object.assign(v,{l:s.l,count:s.words.length,found:p.w,score:sum(p.w),rank:rank(sum(p.w),sum(s.words))})}}
  return o}
+
+/* ---------- drawing for two: each person starts one drawing, then finishes the other person's ---------- */
+// on a square of 1000. w: three pens, then 3 for a filled shape. ink: how far the pen may travel, short for a start
+const INKS=['#3a0a26','#c9104c','#ff8a73','#f4c542','#2f9468','#2f6fd0','#7a52c7','#8a5a3c','#ffffff'],PENS=[9,24,56],INK=[5000,24000],PAPER='#fff8f0';
+const start=(n,i)=>pick(Puz.starts,n*2+i);
+function strokes(l,max){if(!Array.isArray(l)||!l.length)err('Draw something first.');if(l.length>600)err('This drawing has too many lines.');let ink=0,pts=0;
+ return l.map(x=>{const p=x&&x.p;if(!x||!Number.isInteger(x.c)||!INKS[x.c]||![0,1,2,3].includes(x.w)||!Array.isArray(p)||p.length<2||p.length%2||!p.every(v=>Number.isInteger(v)&&v>=0&&v<=1000))err('This drawing cannot be read.');
+  if((pts+=p.length/2)>9000)err('This drawing has too many lines.');let d='M'+p[0]+' '+p[1]+'l';for(let i=2;i<p.length;i+=2){const a=p[i]-p[i-2],b=p[i+1]-p[i-1];ink+=Math.hypot(a,b);d+=(i>2?' ':'')+a+' '+b}
+  if(ink>max*1.01)err('Your pen has run out.');return{c:x.c,w:x.w,d:p.length>2?d:d+'0 0'}})}
+const paths=l=>l.map(x=>`<path d="${x.d}${x.w===3?'z':''}" fill="${x.w===3?INKS[x.c]:'none'}" stroke="${INKS[x.c]}" stroke-width="${PENS[x.w]||PENS[0]}" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+// a finished drawing as a picture; i: who started it. Only drawings that both have finished are kept in S.art
+function art(S,n,i){const a=(S.art||[]).find(a=>a.n===n);return a&&(i===0||i===1)?`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000"><rect width="1000" height="1000" fill="${PAPER}"/>${paths(a.p[i].s)}${paths(a.p[1-i].f)}</svg>`:null}
+// the other person's start opens once yours is sent; what they made of yours opens once you have finished theirs
+function drawView(n,p,q,me,open){const v={q:start(n,me),inks:INKS,pens:PENS,ink:INK,paper:PAPER,step:p.f?2:p.s?1:0,turn:!p.f&&(!p.s||!!q.s),start:p.s||null,theirsIn:!!q.s,theirStart:p.s&&q.s||null,finish:p.f||null,title:p.t||'',ready:!!q.f};
+ if(p.f)v.theirQ=start(n,1-me);if(open)Object.assign(v,{theirFinish:q.f,theirTitle:q.t||''});return v}
+
+/* ---------- two halves: one board, and each person holds half of the clues ---------- */
+// twelve things, four of each kind; each kind has one thing in each of the four places
+const PERMS=[];for(let a=0;a<4;a++)for(let b=0;b<4;b++)for(let c=0;c<4;c++)if(a!==b&&b!==c&&a!==c)PERMS.push([a,b,c,6-a-b-c]);
+const RULE={s:(x,y)=>x===y,d:(x,y)=>x!==y,n:(x,y)=>x+1===y,b:(x,y)=>x<y,j:(x,y)=>Math.abs(x-y)===1,w:(x,y)=>Math.abs(x-y)===2,x:(x,y)=>x!==y,e:x=>x%3===0,m:x=>x%3!==0};
+// for each thing, the places still possible (one bit each) once these clues and the board are taken together
+function possible(clues,fix){const L=clues.map(k=>({f:RULE[k[0]],a:parseInt(k[1],16),b:k[0]==='x'?null:k[2]?parseInt(k[2],16):-1,p:k[0]==='x'?+k[2]:0})),kind=[[],[],[]],two=[];
+ for(const l of L)(l.b===null||l.b<0||l.a>>2===l.b>>2?kind[l.a>>2]:two).push(l);
+ const ok=[0,1,2].map(c=>PERMS.filter(P=>P.every((x,k)=>fix[c*4+k]==null||fix[c*4+k]===x)&&kind[c].every(l=>l.f(P[l.a&3],l.b===null?l.p:l.b<0?0:P[l.b&3]))));
+ const t01=two.filter(l=>l.a<8&&l.b<8),rest=two.filter(l=>!(l.a<8&&l.b<8)),out=Array(12).fill(0),W=[];
+ for(W[0]of ok[0])for(W[1]of ok[1]){if(!t01.every(l=>l.f(W[l.a>>2][l.a&3],W[l.b>>2][l.b&3])))continue;
+  for(W[2]of ok[2])if(rest.every(l=>l.f(W[l.a>>2][l.a&3],W[l.b>>2][l.b&3])))for(let i=0;i<12;i++)out[i]|=1<<W[i>>2][i&3]}
+ return out}
+const single=m=>m&&!(m&(m-1));
+const half=n=>{const h=pick(Puz.halves,n),w=Puz.worlds[h[0]];return{w,name:i=>w.i[i>>2][+h[1][i>>2][i&3]],sol:[...h[2]].map(Number),clues:n%2?[h[4],h[3]]:[h[3],h[4]]}};
+const the=s=>s.replace(/^the /,''),big=s=>s[0].toUpperCase()+s.slice(1);
+const say=(H,k)=>big(H.w.c[k[0]].replace('{a}',H.name(parseInt(k[1],16))).replace('{b}',k[2]&&k[0]!=='x'?H.name(parseInt(k[2],16)):'').replace('{p}',k[0]==='x'?H.w.p[+k[2]]:''))+'.';
+const boardOf=all=>{const f=Array(12).fill(null);for(const p of all)for(const i of p.put)f[i[0]]=i[1];return f};
+const halfTable=n=>{const H=half(n);return H.w.p.map((p,x)=>[p,[0,1,2].map(c=>the(H.name(c*4+[0,1,2,3].find(k=>H.sol[c*4+k]===x))))])};
+const memo=new Map();
+// can this person place something for certain, with the board and their own clues?
+function more(n,clues,fix){const k=n+'|'+clues+'|'+fix.join();if(!memo.has(k)){if(memo.size>400)memo.clear();memo.set(k,possible(clues,fix).some((m,i)=>fix[i]==null&&single(m)))}return memo.get(k)}
+function halfView(n,all,me,done){const H=half(n),f=boardOf(all),mine=new Set(all[me].put.map(x=>x[0]));
+ return{world:H.w.t,places:H.w.p,kinds:H.w.k,rows:[0,1,2].map(c=>H.w.p.map((p,x)=>{const k=[0,1,2,3].find(k=>f[c*4+k]===x);return k===undefined?null:{t:the(H.name(c*4+k)),me:mine.has(c*4+k)}})),
+  left:[0,1,2].map(c=>[0,1,2,3].filter(k=>f[c*4+k]==null).map(k=>({i:c*4+k,t:the(H.name(c*4+k))}))),clues:H.clues[me].map(k=>say(H,k)),theirCount:H.clues[1-me].length,theirClues:done?H.clues[1-me].map(k=>say(H,k)):null,
+  bad:all[me].bad,miss:[all[me].bad.length,all[1-me].bad.length],put:f.filter(x=>x!=null).length,turn:!done&&more(n,H.clues[me],f),theirTurn:!done&&more(n,H.clues[1-me],f)}}
 
 /* ---------- quizzes ---------- */
 const packs={};Bank.themes.forEach(([k,t,Q])=>Q.forEach((q,i)=>packs[k+'-'+i]={kind:q[0],title:q[1],items:q[2]}));
@@ -112,14 +156,14 @@ function view(S,me,now,shift){
  return{rev:S.rev,me,names:S.names,ends:startOf(today+1,shift),streak:streak(S,today,shift),strip,today:dayView(S,me,today,shift),journal,
   asked:Object.entries(S.own).filter(([d,o])=>+d>today&&o.by===me).map(([d,o])=>({at:startOf(+d,shift)+DAY/2,t:o.t})),
   quiz:quizView(S,me),
-  play:playView(S,me)}}
+  play:playView(S,me),art:(S.art||[]).map(a=>({n:a.n,d:a.d,at:startOf(a.d,shift)+DAY/2,q:[start(a.n,0),start(a.n,1)],t:[a.p[1].t,a.p[0].t]})).reverse()}}
 /* ---------- what one person can do ---------- */
 const picks=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=0&&x<max);
 function open(S,d,now,shift){if(!Number.isInteger(d)||d>dayOf(now,shift)||d<S.start)err('That day is not open.');return d}
 // finds the puzzle being played, lets the move through, then notes the day when both have finished
 function turn(g,move){return(S,me,v,now,shift)=>{const d=dayOf(now,shift);roll(S,d);const G=game(S,g);
  if(v.n!==G.n)err('A new puzzle has arrived.');if(isDone(G,g,me))err('You have finished this one.');
- move(G,me,v);if(G.day===null&&isDone(G,g,0)&&isDone(G,g,1))G.day=d}}
+ move(G,me,v);if(G.day===null&&isDone(G,g,0)&&isDone(G,g,1)){G.day=d;if(g==='draw')(S.art||(S.art=[])).push({n:G.n,d,p:G.p})}}}
 const answerDig=turn('dig',(G,me,v)=>{const t=text(v.t,60),p=G.p[me],l=digsOf(G.n)[p.length];if(!plain(t))err('Write an answer first.');
  if(v.i!==p.length)err('This question is already answered.');const x=find(l.a,t);
  if(x)p.push({t:x.t,d:deep(x.r,l.a.length),r:x.r});
@@ -150,6 +194,15 @@ const acts={
   if(v.no===undefined)return answerDig(S,me,v,now,shift);
   const p=v.n===G.n&&isDone(G,'dig',0)&&isDone(G,'dig',1)?G.p:G.last&&v.n===G.last.n?G.last.p:null,a=p&&p[1-me][v.no];
   if(!a||!a.un)err('This answer cannot be changed.');a.no=!a.no},
+ // k: 'start' or 'finish'. d: the lines, each with its colour, its pen and its points
+ draw:turn('draw',(G,me,v)=>{const p=G.p[me],q=G.p[1-me];
+  if(v.k==='start'){if(p.s)err('Your start is already sent.');p.s=strokes(v.d,INK[0]);return}
+  if(v.k!=='finish'||!p.s||!q.s)err('This drawing is not ready yet.');const f=strokes(v.d,INK[1]);p.f=f;p.t=text(v.t,60)}),
+ // i: the thing, at: its place. A wrong place is kept as a mistake; the last thing of a kind places itself
+ half:turn('half',(G,me,v)=>{const H=half(G.n),f=boardOf(G.p),p=G.p[me],i=v.i,at=v.at;if(!Number.isInteger(i)||i<0||i>11||![0,1,2,3].includes(at))err('Choose a place.');
+  const c=i>>2;if(f[i]!=null||[0,1,2,3].some(k=>f[c*4+k]===at))err('This place is taken.');if(p.bad.some(x=>x[0]===i&&x[1]===at))err('You already tried that.');
+  if(H.sol[i]!==at){p.bad.push([i,at]);return}
+  p.put.push([i,at]);f[i]=at;const l=[0,1,2,3].filter(k=>f[c*4+k]==null);if(l.length===1)p.put.push([c*4+l[0],H.sol[c*4+l[0]]])}),
  word:turn('word',(G,me,v)=>{const g=String(v.g||'').toLowerCase();if(!/^[a-z]{5}$/.test(g))err('Five letters, please.');
   if(words&&!words.has(g)&&!Bank.words.includes(g))err('That word is not in the list.');G.p[me].push(g)}),
  groups:turn('groups',(G,me,v)=>{const l=G.p[me],st=groupState(G.n,l);
@@ -163,4 +216,4 @@ const acts={
  names(S,me,v){const n=[text(v.names&&v.names[0],20),text(v.names&&v.names[1],20)];if(!n[0]||!n[1])err('Both names are needed.');S.names=n}
 };
 function act(S,me,type,v,now,shift){if(!Object.hasOwn(acts,type))err('Unknown action.');acts[type](S,me,v||{},now,shift);S.rev++}
-return{DAY,dayOf,startOf,fresh,view,act,mark,secret,board,setOf,sudoku,solutions,points,packs,digsOf,find,setWords:l=>{words=new Set(l)}}});
+return{DAY,dayOf,startOf,fresh,view,act,mark,secret,board,setOf,sudoku,solutions,points,packs,digsOf,find,art,possible,single,more,half,say,RULE,setWords:l=>{words=new Set(l)}}});

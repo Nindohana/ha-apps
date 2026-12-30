@@ -1,4 +1,4 @@
-// The five daily games. Each one has draw() for its screen, and may have key(k) for a physical keyboard.
+// The games. Each one has draw() for its screen, and may have key(k) for a physical keyboard.
 // Unfinished crosswords and sudokus stay on this device; results go through c.act().
 const makeGames=c=>{
 const {esc,ls}=c,P=()=>c.V().play,num=g=>P()[g].n,up=c.render;let st={},typed='',sel=[],mix=null,last='',sure=false;
@@ -10,10 +10,11 @@ const board=(best={},enter=true)=>`<div class="keys">${['qwertyuiop','asdfghjkl'
 const checks=o=>o.h?`, with ${o.h} ${o.h===1?'check':'checks'}`:'',slips=x=>x?x+(x===1?' mistake':' mistakes'):'no mistake';
 // a result in a few words
 const cap=t=>t[0].toUpperCase()+t.slice(1);
-const res={dig:o=>`${o.x} m`,word:o=>o.won?`${o.x} of 6`:'missed',groups:o=>o.won?slips(o.x):'missed',mini:o=>clock(o.s)+checks(o),sudoku:o=>clock(o.s)+checks(o),letters:o=>`${o.x} points`};
+const res={draw:o=>o.x?`“${o.x}”`:'finished',half:o=>`${o.x} placed, ${slips(o.miss)}`,dig:o=>`${o.x} m`,word:o=>o.won?`${o.x} of 6`:'missed',groups:o=>o.won?slips(o.x):'missed',mini:o=>clock(o.s)+checks(o),sudoku:o=>clock(o.s)+checks(o),letters:o=>`${o.x} points`};
 // "Help me": the progress in words, ready for WhatsApp. It never holds the solution.
 const mono=l=>'```'+l.join('\n')+'```';
 const progress={
+ half:v=>[`*${v.world}*`,...v.places.map((p,x)=>`${p}: ${v.rows.map(l=>l[x]?l[x].t:'?').join(', ')}`),v.turn?'I still have to think about my clues.':'My clues give me nothing more for now.'],
  dig(v){const q=v.digs[v.count];return [q?`I need a rare answer for: *${q.q}*`:'',v.count?`So far: ${v.digs.slice(0,v.count).map(d=>d.mine.d+' m').join(', ')}`:'']},
  word:v=>[...v.rows.map(r=>r.m.map(m=>['\u2B1C','\u{1F7E8}','\u{1F7E9}'][m]).join('')+' '+r.g.toUpperCase()),v.rows.length?'\u{1F7E9} right place, \u{1F7E8} elsewhere in the word':'I have not tried anything yet.',`${v.tries-v.rows.length} of ${v.tries} tries left.`],
  groups:v=>[...v.solved.map(x=>`\u2705 ${x.t}: ${x.w.map(w=>w.toLowerCase()).join(', ')}`),`Still to sort: ${v.left.map(x=>x.w.toLowerCase()).join(', ')}`,`${v.max-v.miss} ${v.max-v.miss===1?'mistake':'mistakes'} left.`],
@@ -22,13 +23,14 @@ const progress={
  letters:v=>[`Letters: *${v.l[0].toUpperCase()}* ${[...v.l.slice(1)].map(x=>x.toUpperCase()).join(' ')} (every word needs ${v.l[0].toUpperCase()})`,v.found.length?`${v.score} points, ${v.found.length} of about ${v.count} words: ${v.found.join(', ')}`:'No word found yet.'],
  sudoku(){const v=sudoku.state().v,L=[];for(let r=0;r<9;r++){if(r&&r%3===0)L.push('------+-------+------');L.push([0,1,2].map(b=>[0,1,2].map(k=>v[r*9+b*3+k]||'.').join(' ')).join(' | '))}return [mono(L),`${v.filter(x=>!x).length} cells left.`]}};
 function help(g){const v=P()[g];if(v.done)return'';const y=c.you();
- return `<div class="sos">${c.share([`\u{1F6DF} Help me with ${all[g].name} (${g==='dig'?'round':'puzzle'} ${v.n+1})`,...progress[g](v),'A hint please, not the answer!'].filter(Boolean).join('\n'),true)}<p class="by">${v.theirsDone?`Sends your progress on WhatsApp, so ${esc(y)} can give you a hint.`:`Sends your progress on WhatsApp. ${esc(y)} has not finished this one, so it also shows them part of it.`}</p></div>`}
+ return `<div class="sos">${c.share([`\u{1F6DF} Help me with ${all[g].name} (${g==='dig'?'round':'puzzle'} ${v.n+1})`,...progress[g](v),'A hint please, not the answer!'].filter(Boolean).join('\n'),true)}<p class="by">${g==='half'?`Sends the board on WhatsApp, without your clues.`:v.theirsDone?`Sends your progress on WhatsApp, so ${esc(y)} can give you a hint.`:`Sends your progress on WhatsApp. ${esc(y)} has not finished this one, so it also shows them part of it.`}</p></div>`}
 // the other person, what happens next, and the puzzle before this one
+const together=g=>g==='draw'||g==='half';
 function foot(g,extra=''){const v=P()[g],y=c.you(),L=v.last;
- const t=v.theirs?`${y}: ${res[g](v.theirs)}.`:v.theirsDone?`${y} has finished and is waiting for you.`:v.theirsOn?`${y} is in the middle of it.`:`${y} has not finished yet.`;
+ const t=g==='draw'||g==='half'&&!v.theirs?'':v.theirs?`${y}: ${res[g](v.theirs)}.`:v.theirsDone?`${y} has finished and is waiting for you.`:v.theirsOn?`${y} is in the middle of it.`:`${y} has not finished yet.`;
  const n=!v.done?'':v.theirsDone?`The next one arrives in ${c.left()}.`:`This one stays until ${y} has finished too. The next one follows on the new day.`;
- const more=!L?'':g==='word'?`The word was “${esc(L.word)}”.`:g==='groups'?L.groups.map(x=>`<b>${esc(x.t)}</b>: ${x.w.map(w=>esc(w.toLowerCase())).join(', ')}`).join('<br>'):g==='dig'?L.digs.map(d=>`<b>${esc(d.q)}</b>: ${[c.V().me,1-c.V().me].map(i=>`${esc(c.V().names[i])} ${esc(cap(d.a[i].t))}, ${d.a[i].d} m`).join('. ')}`).join('<br>'):g==='letters'?L.words.map(w=>L.found.includes(w)?`<b>${esc(w)}</b>`:esc(w)).join(', ')+'<br>In bold: found by one of you.':'';
- return (g==='mini'?'':help(g))+`<div class="them">${t?`<b>${esc(t)}</b>`:''}${extra}${n?`<p class="by">${esc(n)}</p>`:''}${L?`<details><summary>${g==='dig'?'Round':'Puzzle'} ${L.n+1}: you ${esc(res[g](L.mine))}, ${esc(y)} ${esc(res[g](L.theirs))}</summary>${more?`<p class="by">${more}</p>`:''}</details>`:''}</div>`}
+ const more=!L?'':g==='half'?L.table.map(([p,l])=>`<b>${esc(p)}</b>: ${l.map(esc).join(', ')}`).join('<br>'):g==='word'?`The word was “${esc(L.word)}”.`:g==='groups'?L.groups.map(x=>`<b>${esc(x.t)}</b>: ${x.w.map(w=>esc(w.toLowerCase())).join(', ')}`).join('<br>'):g==='dig'?L.digs.map(d=>`<b>${esc(d.q)}</b>: ${[c.V().me,1-c.V().me].map(i=>`${esc(c.V().names[i])} ${esc(cap(d.a[i].t))}, ${d.a[i].d} m`).join('. ')}`).join('<br>'):g==='letters'?L.words.map(w=>L.found.includes(w)?`<b>${esc(w)}</b>`:esc(w)).join(', ')+'<br>In bold: found by one of you.':'';
+ return (g==='mini'||g==='draw'?'':help(g))+`<div class="them">${t?`<b>${esc(t)}</b>`:''}${extra}${n?`<p class="by">${esc(n)}</p>`:''}${L&&g!=='draw'?`<details><summary>${g==='dig'?'Round':'Puzzle'} ${L.n+1}: you ${esc(res[g](L.mine))}, ${esc(y)} ${esc(res[g](L.theirs))}</summary>${more?`<p class="by">${more}</p>`:''}</details>`:''}</div>`}
 const finished=(v,title)=>`<h2 class="q">${title} in ${clock(v.mine.s)}${checks(v.mine)}.</h2>`;
 
 /* ---------- dig ---------- */
@@ -51,6 +53,65 @@ const dig={name:'Dig',line:'Five questions. Give the answer nobody thinks of.',
   ${v.digs.map((d,k)=>`<div class="res"><b>${esc(d.q)}</b><span>You: ${esc(cap(d.mine.t))}, ${d.mine.d} m${tag(d.mine)}</span>${d.theirs?`<span>${esc(y)}: ${esc(cap(d.theirs.t))}, ${d.theirs.d} m${tag(d.theirs)}</span>`:''}<span>Everybody says: ${esc(cap(d.top))}. Hardly anybody: ${esc(cap(d.low))}.</span>${d.theirs&&d.theirs.un?`<button data-do="nodig" data-k="${k}">${d.theirs.no?'Accept it after all':'Refuse this answer'}</button>`:''}${d.theirs?c.share(c.pair('Dig: '+d.q,`${cap(d.mine.t)} (${d.mine.d} m)`,`${cap(d.theirs.t)} (${d.theirs.d} m)`)):''}</div>`).join('')}${foot('dig')}`},
  async send(t,sure){const p=dig.state(),i=P().dig.count;p.v=t;if(!t.trim())return c.toast('Write an answer first.');
   if(await c.act('dig',{n:num('dig'),i,t,sure})){p.v='';p.pend=''}else if(c.act.err&&c.act.err.code==='unlisted')p.pend=t.trim();else return;keep('dig');up()},
+ key(){}};
+
+/* ---------- drawing for two ---------- */
+// lines arrive as {c,w,d} from the server; the ones being drawn here are {c,w,p}, points on a square of 1000
+const dOf=x=>x.d||'M'+x.p[0]+' '+x.p[1]+'L'+(x.p.length>2?x.p.slice(2).join(' '):x.p.join(' '));
+const line=(x,o)=>{const k=o.inks[x.c];return `<path d="${dOf(x)}${x.w===3?'z':''}" fill="${x.w===3?k:'none'}" stroke="${k}" stroke-width="${o.pens[x.w]||o.pens[0]}" stroke-linecap="round" stroke-linejoin="round"/>`};
+const sheet=(o,ls_,label,x='')=>`<svg class="sheet" viewBox="0 0 1000 1000" ${x} role="img" aria-label="${esc(label)}"><rect width="1000" height="1000" fill="${o.paper}"/>${ls_.filter(Boolean).flat().map(l=>line(l,o)).join('')}</svg>`;
+const long=l=>l.reduce((n,x)=>{for(let i=2;i<x.p.length;i+=2)n+=Math.hypot(x.p[i]-x.p[i-2],x.p[i+1]-x.p[i-1]);return n},0);
+const INKN=['Plum','Red','Peach','Yellow','Green','Blue','Violet','Brown','White'],PENN=['Thin','Medium','Thick','Filled shape'];
+let pen=null; // the line under the finger
+const draw={name:'Drawing for two',line:'You each start a drawing. The other one finishes it.',
+ state(){const p=prog('draw',()=>({l:[],c:0,w:1,t:'',s:0})),s=P().draw.step;if(p.s!==s){p.s=s;p.l=[];keep('draw')}return p},
+ text(){const v=P().draw,y=c.you();return v.step===2?`Waiting for ${y} to finish yours.`:v.step===1?(v.turn?`${y} has started one for you to finish.`:`Your start is with ${y}. Theirs is on its way.`):v.theirsIn?`${y} has started one. Start yours to see it.`:draw.line},
+ ended(){return `Both drawings are ready. Next one in ${c.left()}.`},
+ pad(v,under){const p=draw.state(),max=v.ink[v.step],used=long(p.l),o=v;
+  return `<div class="studio"><div><svg class="sheet pad_" id="pad" viewBox="0 0 1000 1000" role="img" aria-label="Your drawing. Draw with a finger or the mouse."><rect width="1000" height="1000" fill="${v.paper}"/>${under.map(l=>line(l,o)).join('')}<g id="mine">${p.l.map(l=>line(l,o)).join('')}</g></svg>
+  <div class="gauge" role="img" aria-label="Ink left"><i id="inkbar" style="width:${Math.max(0,100-used/max*100).toFixed(1)}%"></i></div><p class="by" id="inkt">${draw.left(used,max)}</p></div>
+  <div class="tools"><div class="inks" role="group" aria-label="Colours">${v.inks.map((k,i)=>`<button data-do="ink" data-k="${i}" aria-pressed="${p.c===i}" aria-label="${INKN[i]}" style="--k:${k}"></button>`).join('')}</div>
+  <div class="pens" role="group" aria-label="Pens">${PENN.map((t,i)=>`<button data-do="pen" data-k="${i}" aria-pressed="${p.w===i}" aria-label="${t}"><svg viewBox="0 0 40 40" aria-hidden="true">${i===3?'<path d="M8 27 15 9l17 7-4 16z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>':`<path d="M8 28q7-22 12-8t12-8" fill="none" stroke="currentColor" stroke-width="${[3,6,12][i]}" stroke-linecap="round"/>`}</svg></button>`).join('')}</div>
+  <div class="row"><button data-do="unline" ${p.l.length?'':'disabled'}>Undo</button><button data-do="wipe" ${p.l.length?'':'disabled'}>Clear</button></div></div></div>`},
+ left:(u,m)=>u>=m*.995?'No ink left. Undo a line to get some back.':u>m*.75?'Not much ink left.':'',
+ draw(){const v=P().draw,p=draw.state(),y=c.you(),A=c.V().art||[],my=c.V().me;let h='';
+  if(v.step===0)h=`<p class="by">Drawing ${v.n+1}. Start it, and ${esc(y)} will finish it without knowing what it was meant to be.</p><h2 class="q">Draw ${esc(v.q)}</h2>${draw.pad(v,[])}<div class="row"><button class="go" data-do="sendstart">Send it to ${esc(y)}</button></div>${v.theirsIn?c.seal(`${y} has started one for you`,'Send yours to open it.'):''}`;
+  else if(v.step===1&&!v.theirStart)h=`<h2 class="q">Your start is on its way</h2><p class="by">You drew ${esc(v.q)}. ${esc(y)} finishes it, and you finish theirs.</p>${sheet(v,[v.start],'The start you drew','style="max-width:320px"')}${c.seal(`${y} has not sent a start yet`,'It opens here as soon as it arrives.')}`;
+  else if(v.step===1)h=`<p class="by">${esc(y)} started this. What was it meant to be? You decide.</p><h2 class="q">Finish ${esc(c.pos(y))} drawing</h2>${draw.pad(v,v.theirStart)}<label class="cm" for="dtitle" style="margin-top:18px">Give it a title</label><input type="text" id="dtitle" maxlength="60" placeholder="Anything you like" value="${esc(p.t)}"><div class="row"><button class="go" data-do="sendend">It is finished</button></div>`;
+  else{const fig=(i,ls_,t,by)=>`<figure class="art"><div>${sheet(v,ls_,t||'Drawing without a title')}</div><figcaption><span><b>${esc(t||'No title')}</b><span>${by}</span></span></figcaption>${v.theirs?draw.send(v.n,i):''}</figure>`;
+   h=`<h2 class="q">${v.theirs?'Two drawings, four hands':`Finished. Now it is ${esc(c.pos(y))} turn`}</h2><div class="two">${v.theirs?fig(my,[v.start,v.theirFinish],v.theirTitle,`You started with ${esc(v.q)}. ${esc(y)} finished it.`):''}${fig(1-my,[v.theirStart,v.finish],v.title,`${esc(y)} started with ${esc(v.theirQ)}. You finished it.`)}${v.theirs?'':c.seal('Your own drawing is still sealed',`It opens when ${y} has finished it.`)}</div>`}
+  const old=A.filter(a=>a.n!==v.n);
+  return h+foot('draw')+(old.length?`<section style="margin-top:44px"><h2 class="st">Your drawings</h2><div class="wall">${old.map(a=>draw.pair(a)).join('')}</div></section>`:'')},
+ // the two drawings of one round, as pictures. t[i] is the title of the one that person i started
+ pair:a=>[0,1].map(i=>`<figure><img loading="lazy" src="${esc(c.art(a.n,i))}" alt="${esc(a.t[i]||'Drawing without a title')}"><figcaption><span><b>${esc(a.t[i]||'No title')}</b><span>${esc(c.V().names[i])} started, ${esc(c.V().names[1-i])} finished</span></span></figcaption></figure>`).join(''),
+ send:(n,i)=>navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.png',{type:'image/png'})]})?`<button data-do="sendart" data-n="${n}" data-k="${i}">Send the picture</button>`:'',
+ // drawing itself: one finger, points at least a few units apart, and never more ink than allowed
+ at(e){const b=document.getElementById('pad').getBoundingClientRect(),f=(v,a,s)=>Math.max(0,Math.min(1000,Math.round((v-a)/s*1000)));return[f(e.clientX,b.left,b.width),f(e.clientY,b.top,b.height)]},
+ down(e){const v=P().draw,p=draw.state();if(pen||e.button)return;if(long(p.l)>=v.ink[v.step]*.995)return c.toast('No ink left. Undo a line to get some back.');if(p.l.length>=600)return c.toast('That is a lot of lines. Undo one first.');
+  e.preventDefault();sure=false;const x={c:p.c,w:p.w,p:draw.at(e)};pen={id:e.pointerId,x,left:v.ink[v.step]-long(p.l),v};try{e.target.setPointerCapture(e.pointerId)}catch{}
+  const m=document.getElementById('mine');m.insertAdjacentHTML('beforeend',line(x,v));pen.e=m.lastElementChild},
+ move(e){if(!pen||e.pointerId!==pen.id)return;const q=pen.x.p;for(const k of e.getCoalescedEvents&&e.getCoalescedEvents().length?e.getCoalescedEvents():[e]){const a=draw.at(k),d=Math.hypot(a[0]-q[q.length-2],a[1]-q[q.length-1]);if(d<7||d>pen.left)continue;pen.left-=d;q.push(...a)}
+  pen.e.setAttribute('d',dOf(pen.x)+(pen.x.w===3?'z':''));const m=pen.v.ink[pen.v.step],u=m-pen.left;document.getElementById('inkbar').style.width=Math.max(0,100-u/m*100)+'%';document.getElementById('inkt').textContent=draw.left(u,m)},
+ up(e){if(!pen||e&&e.pointerId!==pen.id)return;const p=draw.state();p.l.push(pen.x);pen=null;keep('draw');up()},
+ async done(k){const p=draw.state();if(!p.l.length)return c.toast('Draw something first.');if(k==='finish'&&!sure){sure=true;return c.toast('Tap once more to seal it.')}
+  sure=false;const t=p.t;if(await c.act('draw',{n:num('draw'),k,d:p.l.map(({c,w,p})=>({c,w,p})),t},k==='start'?'Sent':'Sealed')){draw.state();p.t='';keep('draw');up();c.top()}},
+ key(){}};
+
+/* ---------- two halves ---------- */
+const half={name:'Two halves',line:'One puzzle, and each of you holds half the clues.',
+ state:()=>prog('half',()=>({i:null,off:[]})),
+ text(){const v=P().half,y=c.you();return !v.put&&v.turn?half.line:v.turn?`${v.put} of 12 placed. Your clues can go further.`:`${v.put} of 12 placed. ${y} has the next clue.`},
+ draw(){const v=P().half,p=half.state(),y=c.you(),pick=v.left.flat().find(x=>x.i===p.i),kind=pick?pick.i>>2:-1,bad=(i,x)=>v.bad.some(b=>b[0]===i&&b[1]===x);
+  const table=`<div class="plan" role="table" aria-label="${esc(v.world)}">${v.places.map((n,x)=>`<div class="col"><b>${esc(n)}</b>${v.rows.map((r,k)=>{const o=r[x];return o?`<span class="l${k} in_">${esc(o.t)}${v.done?`<small>${o.me?'you':esc(y)}</small>`:''}</span>`:`<button data-do="put" data-k="${x}" data-c="${k}" class="${kind===k&&!bad(pick.i,x)?'can':''}" ${kind===k&&!bad(pick.i,x)?'':'disabled'} aria-label="${esc(v.kinds[k])}, ${esc(n)}">${kind===k?(bad(pick.i,x)?'no':'here'):`<i>${esc(v.kinds[k])}</i>`}</button>`}).join('')}</div>`).join('')}</div>`;
+  if(v.done)return `<p class="by">${esc(v.world)}</p><h2 class="q">${v.miss[0]+v.miss[1]?`Solved together, with ${slips(v.miss[0]+v.miss[1])}.`:'Solved together, not one mistake.'}</h2>${table}<div class="two" style="margin-top:26px"><div><h3 class="cl">Your clues</h3><ul class="clues_">${v.clues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div><h3 class="cl">${esc(c.pos(y))} clues</h3><ul class="clues_">${v.theirClues.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>${foot('half')}`;
+  return `<p class="by">Puzzle ${v.n+1}. You see the same board, but not the same clues. Neither half is enough.</p><h2 class="q">${esc(v.world)}</h2>
+  <p class="state ${v.turn?'on':''}">${v.turn?'Your clues can place something now.':`Nothing more to find with your clues for now. ${v.theirTurn?`It is ${esc(c.pos(y))} turn.`:''}`}</p>
+  <div class="clues_">${v.clues.map((x,i)=>btn('cross',i,esc(x),p.off.includes(i)?'off':'',`aria-pressed="${p.off.includes(i)}"`)).join('')}</div><p class="by" style="margin:8px 0 18px;font-size:15px">Tap a clue to cross it out. ${esc(y)} has ${v.theirCount} others.</p>
+  ${table}<p class="by hint">${pick?`Now tap the place for “${esc(pick.t)}”.`:'Choose something below, then its place on the board.'}</p>
+  <div class="bits">${v.left.map((l,k)=>l.length?`<div role="group" aria-label="${esc(v.kinds[k])}"><b>${esc(v.kinds[k])}</b><div>${l.map(x=>btn('bit',x.i,esc(x.t),'l'+k,`aria-pressed="${p.i===x.i}"`)).join('')}</div></div>`:'').join('')}</div>
+  ${v.miss[0]||v.miss[1]?`<p class="by" style="margin-top:14px">Mistakes so far: you ${v.miss[0]}, ${esc(y)} ${v.miss[1]}.</p>`:''}${foot('half')}`},
+ async put(x){const v=P().half,p=half.state(),i=p.i,t=v.left.flat().find(o=>o.i===i);if(!t)return;const n=v.put;
+  if(await c.act('half',{n:num('half'),i,at:x})){const w=P().half;if(w.put>n){p.i=null;c.toast(w.done?'Solved together':w.put-n>1?'Right, and the last one follows':'Right')}else c.toast('Not there. That counts as a mistake.');keep('half');up();if(w.done)c.top()}},
  key(){}};
 
 /* ---------- word of the day ---------- */
@@ -118,16 +179,26 @@ const letters={name:'Seven letters',line:'How many words can you make?',
  async key(k){const l=P().letters;if(l.done)return;sure=false;if(k==='Enter'){if(!typed)return;const w=typed,s=l.score;typed='';if(await c.act('letters',{n:num('letters'),w}))last=`${w}: +${P().letters.score-s}`+(new Set(w).size===7?', all seven letters!':'')}
   else if(k==='Backspace')typed=typed.slice(0,-1);else if(l.l.includes(k)&&k.length===1&&typed.length<18){typed+=k}else if(/^[a-z]$/.test(k))return c.toast('Only the seven letters.');up()}};
 
-const all={dig,word,groups,mini,letters,sudoku},busy=g=>P()[g].on||(all[g].timed&&!P()[g].done&&all[g].state().s>5);
+const all={draw,half,dig,word,groups,mini,letters,sudoku},turn=g=>together(g)?P()[g].turn:!P()[g].done,ready=g=>together(g)?P()[g].turn&&P()[g].theirsOn:!P()[g].done&&P()[g].theirsDone,busy=g=>P()[g].on||(all[g].timed&&!P()[g].done&&all[g].state().s>5);
 setInterval(()=>{const g=c.active(),G=all[g];if(!G||!G.timed||document.hidden||P()[g].mine)return;const p=G.state();p.s++;const e=document.getElementById('clock');if(e)e.textContent=clock(p.s);if(p.s%5===0)keep(g)},1000);
+document.addEventListener('pointerdown',e=>{if(e.target.closest('#pad'))draw.down(e)});document.addEventListener('pointermove',e=>draw.move(e));for(const k of['pointerup','pointercancel'])document.addEventListener(k,e=>draw.up(e));
+document.addEventListener('input',e=>{if(e.target.id==='dtitle'){draw.state().t=e.target.value;keep('draw')}});
 return{all,reset(){st={};typed='';sel=[];mix=null;last='';sure=false;try{Object.keys(localStorage).forEach(k=>{const m=k.match(/^mw3:.*p:(\w+):(\d+)$/);if(m&&P()[m[1]]&&+m[2]<num(m[1]))localStorage.removeItem(k)})}catch{}},
- leave(){typed='';sel=[];mix=null;last='';sure=false},
+ leave(){pen=null;typed='';sel=[];mix=null;last='';sure=false},
  done:who=>Object.keys(all).filter(g=>P()[g][who==='me'?'done':'theirsDone']).length,
  total:Object.keys(all).length,
- waiting:()=>Object.keys(all).filter(g=>!P()[g].done&&P()[g].theirsDone).length,
- list:()=>Object.entries(all).map(([k,g])=>{const v=P()[k],y=c.you(),t=v.done?`You: ${res[k](v.mine)}. `+(v.theirs?`${y}: ${res[k](v.theirs)}. Next one in ${c.left()}.`:`Waiting for ${y}.`):g.text?g.text():v.theirsDone?`${y} has finished. Your turn.`:busy(k)?'You have started.':g.line;
-  const off=v.done;return `<div class="li"><div><b>${g.name}</b><span>${g===dig?'Round':'Puzzle'} ${v.n+1}. ${esc(t)}</span></div><button data-do="open" data-g="${k}" class="${off?'':'go'}">${off?'Open':busy(k)?'Continue':'Play'}</button></div>`}).join(''),
- do:{dig:()=>dig.send(document.getElementById('digin').value),suredig:()=>dig.send(dig.state().pend,true),
+ waiting:()=>Object.keys(all).filter(ready).length,hold:()=>!!pen,pair:a=>draw.pair(a),
+ list(){const row=k=>{const g=all[k],v=P()[k],y=c.you(),t=v.done?(k==='draw'?(v.theirs?draw.ended():draw.text()):k==='half'?`${res.half(v.mine).replace(/^/,'You: ')}. ${y}: ${res.half(v.theirs)}. Next one in ${c.left()}.`:`You: ${res[k](v.mine)}. `+(v.theirs?`${y}: ${res[k](v.theirs)}. Next one in ${c.left()}.`:`Waiting for ${y}.`)):g.text?g.text():v.theirsDone?`${y} has finished. Your turn.`:busy(k)?'You have started.':g.line,off=v.done||!turn(k);
+   return `<div class="li"><div><b>${g.name}</b><span>${k==='dig'?'Round':k==='draw'?'Drawing':'Puzzle'} ${v.n+1}. ${esc(t)}</span></div><button data-do="open" data-g="${k}" class="${off?'':'go'}">${off?'Open':busy(k)?'Continue':'Play'}</button></div>`},L=Object.keys(all);
+  return `<section><h2 class="st">Together</h2>${L.filter(together).map(row).join('')}</section><section><h2 class="st">Side by side</h2><p class="by">The same puzzle for you both, each on your own.</p>${L.filter(k=>!together(k)).map(row).join('')}</section>`},
+ do:{ink(b){draw.state().c=+b.dataset.k;keep('draw');up()},pen(b){draw.state().w=+b.dataset.k;keep('draw');up()},unline(){draw.state().l.pop();keep('draw');up()},
+  wipe(){const p=draw.state();if(p.l.length>3&&!sure){sure=true;return c.toast('Tap once more to clear your lines.')}sure=false;p.l=[];keep('draw');up()},
+  sendstart:()=>draw.done('start'),sendend:()=>draw.done('finish'),
+  async sendart(b){try{const i=new Image();i.src=c.art(+b.dataset.n,+b.dataset.k);await i.decode();const k=document.createElement('canvas');k.width=k.height=1000;k.getContext('2d').drawImage(i,0,0,1000,1000);
+   const f=await new Promise(o=>k.toBlob(o,'image/png'));await navigator.share({files:[new File([f],'drawing-for-two.png',{type:'image/png'})]})}catch(e){if(!e||e.name!=='AbortError')c.toast('This phone did not let the picture out.')}},
+  bit(b){const p=half.state(),i=+b.dataset.k;p.i=p.i===i?null:i;keep('half');up()},put:b=>half.put(+b.dataset.k),
+  cross(b){const p=half.state(),i=+b.dataset.k;p.off=p.off.includes(i)?p.off.filter(x=>x!==i):[...p.off,i];keep('half');up()},
+  dig:()=>dig.send(document.getElementById('digin').value),suredig:()=>dig.send(dig.state().pend,true),
   otherdig(){const p=dig.state();p.pend='';p.v='';keep('dig');up();document.getElementById('digin').focus()},
   nextdig(){const p=dig.state();p.see++;keep('dig');up();const e=document.getElementById('digin');if(e)e.focus({preventScroll:true})},
   async nodig(b){if(await c.act('dig',{n:num('dig'),no:+b.dataset.k}))up()},

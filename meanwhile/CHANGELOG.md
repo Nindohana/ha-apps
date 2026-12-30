@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.2.0
+
+- Nouveau jeu « Drawing for two » : chacun commence un dessin, l'autre le termine et lui donne un titre. Les dessins finis restent dans le jeu et dans le journal.
+- Nouveau jeu « Two halves » : une énigme sur un plateau commun, avec la moitié des indices pour chacun. 60 énigmes.
+- Notifications pour ces deux jeux, seulement quand c'est à son tour.
+- Nouvelle icône : deux mondes qui se croisent. Sur un téléphone où l'appli est déjà installée, il faut parfois la retirer et la rajouter à l'écran d'accueil pour la voir.
+
 ## 1.1.0
 
 - Nouvel accueil : neuf décors dessinés, un par jour, avec l'heure de chacun. Chaque côté suit le lever et le coucher du soleil.

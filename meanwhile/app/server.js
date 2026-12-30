@@ -57,13 +57,15 @@ async function notify(who,body,tab='today',tag=tab){let gone=false,sent=0;
  for(const s of[...conf.subs[who]]){try{const c=await Push.send(s,{title:'Meanwhile',body,tag,url:'./#'+tab},conf.vapid,conf.url||'https://github.com/Nindohana/ha-apps');
   if(c===404||c===410){conf.subs[who]=conf.subs[who].filter(x=>x!==s);gone=true}else if(c<300)sent++;else log('Notification refusée, code',c)}catch(e){log('Notification non envoyée :',e.message)}}
  if(gone)saveConf();return sent}
-const GAME={dig:'Dig',word:'the secret word',groups:'the four groups',mini:'the mini crossword',letters:'the seven letters',sudoku:'the sudoku'};
+const GAME={draw:'the drawings',half:'Two halves',dig:'Dig',word:'the secret word',groups:'the four groups',mini:'the mini crossword',letters:'the seven letters',sudoku:'the sudoku'};
 // prévient l'autre personne, sans jamais donner une réponse ; a et b : ce qu'elle voyait avant et après
 function news(me,type,v,a,b){const n=S.names[me],you=1-me;
  if(type==='five'||type==='photo'){const what=type==='five'?'the five questions':'a photo',mine=(v.d===b.today.d?b.today:b.journal.find(x=>x.d===v.d)||{})[type]||{};
   return notify(you,mine.open?`${n} sent ${what} too. Both sides are open.`:type==='five'?`${n} has answered the five questions. Your turn.`:`${n} has sent today's photo. Your turn.`,v.d===b.today.d?'today':'journal',type)}
  if(type==='heart'){const p=S.days[v.d],h=p[v.k==='p'?'photo':'five'][you].h;if(h.includes(v.k))return notify(you,v.k==='p'?`${n} loved your photo.`:`${n} loved your answer.`,v.d===b.today.d?'today':'journal','heart');return}
  if(type==='quiz'){const p=Core.packs[v.id];return notify(you,b.quiz[v.id].open?`${n} has played “${p.title}” too. See how you match.`:`${n} played the quiz “${p.title}”. Your turn.`,'quizzes','quiz-'+v.id)}
+ if(type==='draw'){const s=b.play.draw.step;return notify(you,v.k==='start'?(s?`${n} has started a drawing for you to finish.`:`${n} has started a drawing. Start yours to see it.`):s===2?'Both drawings are finished. Come and see them.':`${n} has finished your drawing. Finish the other one to see it.`,'games','game-draw')}
+ if(type==='half'){const x=a.play.half,y=b.play.half;if(y.done)return notify(you,`Solved together: “${y.world}”.`,'games','game-half');if(y.turn&&!x.turn)return notify(you,`${n} has moved Two halves forward. Your clues can help now.`,'games','game-half');return}
  if(GAME[type]&&b.play[type].theirsDone&&!a.play[type].theirsDone)return notify(you,b.play[type].done?`${n} has finished ${GAME[type]} too. Compare your results.`:`${n} has finished ${GAME[type]}. Your turn.`,'games','game-'+type)}
 
 /* ---------- réponses HTTP ---------- */
@@ -71,7 +73,7 @@ const HEAD={'x-content-type-options':'nosniff','referrer-policy':'no-referrer','
  'content-security-policy':"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"};
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.woff2':'font/woff2','.png':'image/png'};
 function out(q,r,code,type,body,more={}){let b=Buffer.from(body);const h={...HEAD,'content-type':type,'cache-control':'no-store',...more};
- if(b.length>1200&&/text|json/.test(type)){h.vary='accept-encoding';if(/\bgzip\b/.test(q.headers['accept-encoding']||'')){b=zlib.gzipSync(b);h['content-encoding']='gzip'}}
+ if(b.length>1200&&/text|json|svg/.test(type)){h.vary='accept-encoding';if(/\bgzip\b/.test(q.headers['accept-encoding']||'')){b=zlib.gzipSync(b);h['content-encoding']='gzip'}}
  h['content-length']=b.length;r.writeHead(code,h);r.end(q.method==='HEAD'?undefined:b)}
 const json=(q,r,c,o)=>out(q,r,c,'application/json; charset=utf-8',JSON.stringify(o));
 const body=(q,max)=>new Promise((ok,no)=>{const l=[];let n=0;q.on('data',c=>{n+=c.length;if(n>max){no(Object.assign(new Error('trop gros'),{status:413}));q.destroy()}else l.push(c)});q.on('end',()=>ok(Buffer.concat(l)));q.on('error',no)});
@@ -107,13 +109,16 @@ const app=http.createServer(async(q,r)=>{try{
  m=p.match(/^\/p\/([a-f0-9]{32})\.jpg$/);
  if(m&&get){const o=photoOwner(m[1]);if(!o||(o.i!==me&&!o.open)||!fs.existsSync(file(m[1])))return json(q,r,404,{error:'none'});
   return out(q,r,200,'image/jpeg',fs.readFileSync(file(m[1])),{'cache-control':'private, max-age=31536000, immutable'})}
+ // un dessin n'existe ici que lorsque les deux personnes l'ont terminé
+ m=p.match(/^\/d\/(\d{1,6})-([01])\.svg$/);
+ if(m&&get){const s=Core.art(S,+m[1],+m[2]);return s?out(q,r,200,'image/svg+xml',s,{'cache-control':'private, max-age=86400'}):json(q,r,404,{error:'none'})}
  if(p==='/api/view'&&get){const v=view(me);return json(q,r,200,u.searchParams.get('rev')===v.tag?{same:true,now:v.now}:v)}
  // l'en-tête x-mw ne peut pas être envoyé par un autre site
  if(q.method!=='POST'||q.headers['x-mw']!=='1')return json(q,r,404,{error:'none'});
  if(p==='/api/photo'){const b=await body(q,4e6);if(b.length<100||b[0]!==0xff||b[1]!==0xd8||b[2]!==0xff)return json(q,r,400,{user:true,error:'This picture cannot be read.'});
   if([...waiting.values()].filter(w=>w.me===me).length>=12)mayDelete([...waiting].find(([,w])=>w.me===me)[0]);
   const id=crypto.randomBytes(16).toString('hex');fs.writeFileSync(file(id),b,{mode:0o600});waiting.set(id,{me,t:Date.now()});return json(q,r,200,{src:'p/'+id+'.jpg'})}
- if(p==='/api/act'){const{type,v}=await parse(q);let ids=[];
+ if(p==='/api/act'){const{type,v}=await parse(q,3e5);let ids=[];
   if(type==='photo'){ids=[v&&v.selfie,v&&v.front].map(x=>(PIC.exec(x)||[])[1]);
    if(ids[0]===ids[1]||ids.some(i=>!i||!waiting.has(i)||waiting.get(i).me!==me))return json(q,r,409,{user:true,error:'The photo was not saved. Try again.'})}
   settle();const you=1-me,before=GAME[type]?Core.view(S,you,now(),shift()):null,copy=JSON.stringify(S);

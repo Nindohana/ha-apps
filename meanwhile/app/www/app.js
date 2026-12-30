@@ -74,7 +74,7 @@ function today(){
  const v=V.today,w=waiting(),n=games.total-games.done('me'),gw=games.waiting();
  const st=api.push?api.push.state():'none',bell=st==='ask'||st==='install'?`<section class="bell"><p>${st==='ask'?`Know when ${esc(you())} has answered.`:TELL.install}</p>${st==='ask'?'<button class="go" data-do="notify">Turn on notifications</button>':''}</section>`:'';
  return `<div class="meta"><span>${V.streak?plural(V.streak,'day')+' in a row':'Start a streak together'}</span><span>New day in ${left()}</span></div>${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
- <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>${n?plural(n,'puzzle')+' to finish':'All your puzzles are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
+ <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>${n?plural(n,'game')+' to finish':'All your games are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
  <section><h2 class="st">Ask ${esc(you())} something</h2><p class="by">Your question becomes the fifth one on the next free day. It stays a surprise until then.</p>
  <input type="text" id="own" maxlength="200" aria-label="Your question" placeholder="What have you always wanted to ask?" value="${esc(ls.get(key('own'),''))}">
  <div class="row"><button data-do="ask">Ask it</button></div>
@@ -85,7 +85,7 @@ function journal(){
   const part=(k,draw,name)=>{const p=v[k];if(p.open||late===k+v.d)return draw(v);if(p.mine)return seal(`${you()} has not sent ${name}`,'Yours stays sealed until then.');
    return `${p.theirsIn?seal(`${you()} sent ${name}, you did not`,'It is never too late to open it.'):''}<div class="row"><button data-do="late" data-d="${v.d}" data-k="${k}">${k==='five'?'Answer the five questions':'Add my photo'}</button></div>`};
   const p=part('photo',photo,'a photo'),q=part('five',five,'five answers');
-  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full day':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}</article>`}).join('')}
+  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full day':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}${(V.art||[]).filter(a=>a.d===v.d).map(a=>`<h3 style="margin-top:26px">Drawn together</h3><div class="wall">${games.pair(a)}</div>`).join('')}</article>`}).join('')}
 
 /* ---------- quizzes ---------- */
 const packs={};Bank.themes.forEach(([k,t,Q])=>Q.forEach((q,i)=>packs[k+'-'+i]={id:k+'-'+i,k,theme:t,kind:q[0],title:q[1],items:q[2]}));
@@ -135,17 +135,17 @@ function result(p,q){
  ${q.items.map((it,i)=>{const same=m.a[i]===t.a[i];return p.kind==='pair'?`<div class="res">${same?`<span class="ok">Both: ${esc(it[m.a[i]])}</span>`:`<b>${esc(it[0])} or ${esc(it[1][0].toLowerCase()+it[1].slice(1))}</b><span>You: ${esc(it[m.a[i]])}. ${esc(you())}: ${esc(it[t.a[i]])}.</span>`}${say(i)}${share(both(it[0]+' or '+it[1][0].toLowerCase()+it[1].slice(1)+'?',it[m.a[i]],it[t.a[i]])+sent(i))}</div>`:`<div class="res"><b>${esc(cap(it))}</b><span class="${same?'ok':''}">${same?`You agree: ${esc(who(m.a[i]))}.`:(m.a[i]===V.me?'You both said “me”.':'You each named the other.')}</span>${say(i)}${share(both('Who is more likely to '+it+'?',V.names[m.a[i]],V.names[t.a[i]])+sent(i))}</div>`}).join('')}${again}`}
 
 /* ---------- games, drawn by games.js ---------- */
-const games=makeGames({V:()=>V,you,esc,ls,key,left,render,toast,act,share,pair:both,active:()=>tab()==='games'&&G&&games.all[G.g]?G.g:null});
-const play=()=>G&&games.all[G.g]?back('games')+games.all[G.g].draw():`<section>${games.list()}</section>`;
+const games=makeGames({V:()=>V,you,esc,ls,key,left,render,toast,act,share,pair:both,seal,pos,art:(n,i)=>api.art(n,i),top:()=>scrollTo(0,below()),active:()=>tab()==='games'&&G&&games.all[G.g]?G.g:null});
+const play=()=>G&&games.all[G.g]?back('games')+games.all[G.g].draw():games.list();
 
 /* ---------- drawing the page ---------- */
 function render(){
  if(!V)return;const t=tab(),e=document.activeElement,f=e&&$('#main').contains(e)?(e.id?'#'+CSS.escape(e.id):e.dataset.do?`[data-do="${e.dataset.do}"]${e.dataset.k!=null?`[data-k="${e.dataset.k}"]`:''}`:''):'';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  $('#ttl').hidden=t==='today'||t!=='journal'&&!!G&&(t==='games'?!!games.all[G.g]:!games.all[G.g]);
- $('#head').textContent=t==='games'?'Six games for two':t==='quizzes'?'How well do you two match?':t==='journal'?'Every day you both kept':'Today';
+ $('#head').textContent=t==='games'?'Eight games for two':t==='quizzes'?'How well do you two match?':t==='journal'?'Every day you both kept':'Today';
  const st=V.streak?plural(V.streak,'day')+' in a row':'Start a streak together';
- $('#sub').textContent=t==='games'?`A new puzzle opens once you and ${you()} have both finished.`:t==='quizzes'?`${Object.keys(packs).length} quizzes in ${Bank.themes.length} themes. Play whenever you are awake.`:t==='journal'?st+'.':'';
+ $('#sub').textContent=t==='games'?`A new round opens once you and ${you()} have both finished.`:t==='quizzes'?`${Object.keys(packs).length} quizzes in ${Bank.themes.length} themes. Play whenever you are awake.`:t==='journal'?st+'.':'';
  $('#main').innerHTML=({today,quizzes,games:play,journal})[t]();home();
  if(f){const n=$('#main').querySelector(f);if(n)n.focus({preventScroll:true})}}
 let tt;function toast(m){const e=$('#toast');if(!e)return;e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
@@ -193,7 +193,7 @@ $('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#n0').value=V.names
 $('#dlg').addEventListener('close',async()=>{if($('#dlg').returnValue==='ok'&&await act('names',{names:[$('#n0').value,$('#n1').value]}))render();$('#dlg').returnValue=''});
 addEventListener('hashchange',()=>{late=null;games.leave();render();if(scrollY>below())scrollTo(0,below())});
 // other person's news, and the change of day, without disturbing what is being typed
-async function refresh(){if(document.hidden||busy||!V||document.activeElement.matches('textarea,input'))return;const old=V.tag||V.rev,d=V.today.d;try{const n=await api.load();if(busy)return;V=n;if(n.today.d!==d)games.reset();if((n.tag||n.rev)!==old||n.today.d!==d)render()}catch{}}
+async function refresh(){if(document.hidden||busy||!V||games.hold()||document.activeElement.matches('textarea,input'))return;const old=V.tag||V.rev,d=V.today.d;try{const n=await api.load();if(busy)return;V=n;if(n.today.d!==d)games.reset();if((n.tag||n.rev)!==old||n.today.d!==d)render()}catch{}}
 setInterval(refresh,2e4);document.addEventListener('visibilitychange',refresh);document.addEventListener('mw-refresh',refresh);
 api.start(async()=>{G=null;late=null;shots={};try{V=await api.load()}catch{return toast('No connection. Try again in a moment.')}games.reset();G=ls.get(key('g'),null);render();if(api.follow)api.follow(V).then(v=>{if(v){V=v;render()}}).catch(()=>{})});
 }
