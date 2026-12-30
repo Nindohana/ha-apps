@@ -100,9 +100,9 @@ function playView(S,me){const you=1-me,o={};
 /* ---------- quizzes ---------- */
 const packs={};Bank.themes.forEach(([k,t,Q])=>Q.forEach((q,i)=>packs[k+'-'+i]={kind:q[0],title:q[1],items:q[2]}));
 const runs=(S,id)=>S.quiz[id]||[];
-// a quiz can be played again once both have finished it
+// a quiz can be played again once both have finished it. Answers stay sealed until then; comments (notes) do not
 function quizView(S,me){const o={};for(const id in S.quiz){const R=S.quiz[id],r=R[R.length-1],op=both(r.a);
- o[id]={runs:R.length,mine:r.a[me],theirsIn:!!r.a[1-me],open:op,at:r.a[1-me]&&r.a[1-me].t,theirs:op?r.a[1-me]:null,items:r.items}}return o}
+ o[id]={runs:R.length,mine:r.a[me],theirsIn:!!r.a[1-me],open:op,at:r.a[1-me]&&r.a[1-me].t,theirs:op?r.a[1-me]:null,items:r.items,notes:!op&&r.a[1-me]&&r.a[1-me].c||null}}return o}
 
 /* ---------- what one person sees ---------- */
 function view(S,me,now,shift){
@@ -139,11 +139,12 @@ const acts={
  // your own question takes the next day nobody has claimed
  ask(S,me,v,now,shift){const t=text(v.text,200);if(!t)err('Write your question first.');const n=dayOf(now,shift);let d=n+1;while(S.own[d])d++;
   if(d>n+14)err('Two weeks of questions are already waiting.');S.own[d]={by:me,t}},
- // a: your answers. g: your guesses about the other person, only for "know" quizzes
+ // a: your answers. g: your guesses about the other person, only for "know" quizzes. c: comments, one per question or empty
  quiz(S,me,v,now){const P=Object.hasOwn(packs,v.id)&&packs[v.id];if(!P)err('Unknown quiz.');const n=P.items.length,m=P.kind==='know'?4:2;
   if(!picks(v.a,n,m)||(P.kind==='know'&&!picks(v.g,n,m)))err('Answer every question first.');
   const R=S.quiz[v.id]||(S.quiz[v.id]=[]);let r=R[R.length-1];if(!r||both(r.a)){r={items:P.items,a:[null,null]};R.push(r)}
-  if(r.a[me])err('You have already played this one.');r.a[me]={t:now,a:v.a,g:P.kind==='know'?v.g:null}},
+  if(r.a[me])err('You have already played this one.');const c=P.items.map((x,i)=>text(v.c&&v.c[i],500));
+  r.a[me]={t:now,a:v.a,g:P.kind==='know'?v.g:null,...(c.some(Boolean)?{c}:{})}},
  // no: refuse, or accept again, an answer of the other person that was not on the list
  dig(S,me,v,now,shift){roll(S,dayOf(now,shift));const G=game(S,'dig');
   if(v.no===undefined)return answerDig(S,me,v,now,shift);

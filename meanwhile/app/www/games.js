@@ -11,12 +11,24 @@ const checks=o=>o.h?`, with ${o.h} ${o.h===1?'check':'checks'}`:'',slips=x=>x?x+
 // a result in a few words
 const cap=t=>t[0].toUpperCase()+t.slice(1);
 const res={dig:o=>`${o.x} m`,word:o=>o.won?`${o.x} of 6`:'missed',groups:o=>o.won?slips(o.x):'missed',mini:o=>clock(o.s)+checks(o),sudoku:o=>clock(o.s)+checks(o),letters:o=>`${o.x} points`};
+// "Help me": the progress in words, ready for WhatsApp. It never holds the solution.
+const mono=l=>'```'+l.join('\n')+'```';
+const progress={
+ dig(v){const q=v.digs[v.count];return [q?`I need a rare answer for: *${q.q}*`:'',v.count?`So far: ${v.digs.slice(0,v.count).map(d=>d.mine.d+' m').join(', ')}`:'']},
+ word:v=>[...v.rows.map(r=>r.m.map(m=>['\u2B1C','\u{1F7E8}','\u{1F7E9}'][m]).join('')+' '+r.g.toUpperCase()),v.rows.length?'\u{1F7E9} right place, \u{1F7E8} elsewhere in the word':'I have not tried anything yet.',`${v.tries-v.rows.length} of ${v.tries} tries left.`],
+ groups:v=>[...v.solved.map(x=>`\u2705 ${x.t}: ${x.w.map(w=>w.toLowerCase()).join(', ')}`),`Still to sort: ${v.left.map(x=>x.w.toLowerCase()).join(', ')}`,`${v.max-v.miss} ${v.max-v.miss===1?'mistake':'mistakes'} left.`],
+ mini(v){const p=mini.state(),S=slots(),cur=mini.slot(S,p),pat=s=>s.cells.map(x=>p.v[x]?p.v[x].toUpperCase():'\u00B7').join(' '),say=s=>`${s.n} ${s.d?'down':'across'}: ${s.t.replace(/_+/g,'\u2026')} (${pat(s)})`,open=S.L.filter(s=>s.cells.some(x=>!p.v[x])).sort((a,b)=>a.d-b.d||a.n-b.n);
+  return [mono([0,1,2,3,4].map(r=>[0,1,2,3,4].map(k=>v.grid[r*5+k]==='#'?'#':p.v[r*5+k].toUpperCase()||'\u00B7').join(' '))),`I am on ${say(cur)}`,...(open.some(s=>s!==cur)?['Also missing:',...open.filter(s=>s!==cur).map(say)]:[])]},
+ letters:v=>[`Letters: *${v.l[0].toUpperCase()}* ${[...v.l.slice(1)].map(x=>x.toUpperCase()).join(' ')} (every word needs ${v.l[0].toUpperCase()})`,v.found.length?`${v.score} points, ${v.found.length} of about ${v.count} words: ${v.found.join(', ')}`:'No word found yet.'],
+ sudoku(){const v=sudoku.state().v,L=[];for(let r=0;r<9;r++){if(r&&r%3===0)L.push('------+-------+------');L.push([0,1,2].map(b=>[0,1,2].map(k=>v[r*9+b*3+k]||'.').join(' ')).join(' | '))}return [mono(L),`${v.filter(x=>!x).length} cells left.`]}};
+function help(g){const v=P()[g];if(v.done)return'';const y=c.you();
+ return `<div class="sos">${c.share([`\u{1F6DF} Help me with ${all[g].name} (${g==='dig'?'round':'puzzle'} ${v.n+1})`,...progress[g](v),'A hint please, not the answer!'].filter(Boolean).join('\n'),true)}<p class="by">${v.theirsDone?`Sends your progress on WhatsApp, so ${esc(y)} can give you a hint.`:`Sends your progress on WhatsApp. ${esc(y)} has not finished this one, so it also shows them part of it.`}</p></div>`}
 // the other person, what happens next, and the puzzle before this one
 function foot(g,extra=''){const v=P()[g],y=c.you(),L=v.last;
  const t=v.theirs?`${y}: ${res[g](v.theirs)}.`:v.theirsDone?`${y} has finished and is waiting for you.`:v.theirsOn?`${y} is in the middle of it.`:`${y} has not finished yet.`;
  const n=!v.done?'':v.theirsDone?`The next one arrives in ${c.left()}.`:`This one stays until ${y} has finished too. The next one follows on the new day.`;
  const more=!L?'':g==='word'?`The word was “${esc(L.word)}”.`:g==='groups'?L.groups.map(x=>`<b>${esc(x.t)}</b>: ${x.w.map(w=>esc(w.toLowerCase())).join(', ')}`).join('<br>'):g==='dig'?L.digs.map(d=>`<b>${esc(d.q)}</b>: ${[c.V().me,1-c.V().me].map(i=>`${esc(c.V().names[i])} ${esc(cap(d.a[i].t))}, ${d.a[i].d} m`).join('. ')}`).join('<br>'):g==='letters'?L.words.map(w=>L.found.includes(w)?`<b>${esc(w)}</b>`:esc(w)).join(', ')+'<br>In bold: found by one of you.':'';
- return `<div class="them">${t?`<b>${esc(t)}</b>`:''}${extra}${n?`<p class="by">${esc(n)}</p>`:''}${L?`<details><summary>${g==='dig'?'Round':'Puzzle'} ${L.n+1}: you ${esc(res[g](L.mine))}, ${esc(y)} ${esc(res[g](L.theirs))}</summary>${more?`<p class="by">${more}</p>`:''}</details>`:''}</div>`}
+ return (g==='mini'?'':help(g))+`<div class="them">${t?`<b>${esc(t)}</b>`:''}${extra}${n?`<p class="by">${esc(n)}</p>`:''}${L?`<details><summary>${g==='dig'?'Round':'Puzzle'} ${L.n+1}: you ${esc(res[g](L.mine))}, ${esc(y)} ${esc(res[g](L.theirs))}</summary>${more?`<p class="by">${more}</p>`:''}</details>`:''}</div>`}
 const finished=(v,title)=>`<h2 class="q">${title} in ${clock(v.mine.s)}${checks(v.mine)}.</h2>`;
 
 /* ---------- dig ---------- */
@@ -69,7 +81,7 @@ const mini={name:'Mini crossword',line:'Ten little clues.',timed:true,
  draw(){const m=P().mini,p=mini.state(),S=slots(),cur=mini.slot(S,p),done=!!m.mine;
   const list=d=>`<div><h3>${d?'Down':'Across'}</h3>${S.L.filter(s=>s.d===d).sort((a,b)=>a.n-b.n).map(s=>btn('clue',S.L.indexOf(s),`<b>${s.n}</b> ${esc(s.t)}`,(!done&&s===cur?'on ':'')+(s.cells.every(x=>p.v[x])?'full':''),done?'disabled':'')).join('')}</div>`;
   return `${done?finished(m,'Solved'):`<div class="hd"><h2 class="q">Mini crossword</h2><span id="clock">${clock(p.s)}</span></div>`}<div class="cross"><div><div class="mini">${[...m.grid].map((x,i)=>x==='#'?'<i></i>':btn('cell',i,`${S.num[i]?`<small>${S.num[i]}</small>`:''}${esc(done?x:p.v[i])}`,(done?'':i===p.i?'sel ':cur.cells.includes(i)?'in ':'')+(p.bad.includes(i)&&!done?'bad':''),`aria-label="Row ${(i/5|0)+1}, column ${i%5+1}${p.v[i]?', '+p.v[i]:''}" ${done?'disabled':''}`)).join('')}</div>
-  ${done?'':`<div class="cur"><button data-do="step" data-k="-1" aria-label="Previous clue">‹</button><p><b>${cur.n} ${cur.d?'down':'across'}</b> ${esc(cur.t)}</p><button data-do="step" data-k="1" aria-label="Next clue">›</button></div>${board({},false)}<div class="row"><button data-do="check">Check letters</button></div>`}</div><div class="clues">${list(0)}${list(1)}</div></div>${foot('mini')}`},
+  ${done?'':`<div class="cur"><button data-do="step" data-k="-1" aria-label="Previous clue">‹</button><p><b>${cur.n} ${cur.d?'down':'across'}</b> ${esc(cur.t)}</p><button data-do="step" data-k="1" aria-label="Next clue">›</button></div>${board({},false)}<div class="row"><button data-do="check">Check letters</button></div>${help('mini')}`}</div><div class="clues">${list(0)}${list(1)}</div></div>${foot('mini')}`},
  step(n){const p=mini.state(),S=slots();S.L.sort((a,b)=>a.d-b.d||a.n-b.n);const i=S.L.indexOf(mini.slot(S,p)),s=S.L[(i+n+10)%10];p.dir=s.d;p.i=s.cells.find(x=>!p.v[x])??s.cells[0]},
  async key(k){const m=P().mini;if(m.mine)return;const p=mini.state(),S=slots(),s=mini.slot(S,p),at=s.cells.indexOf(p.i),A={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[1,-5],ArrowDown:[1,5]}[k];
   if(A){if(p.dir!==A[0])p.dir=A[0];else{const n=p.i+A[1];if(n>=0&&n<25&&m.grid[n]!=='#'&&(A[0]||(n/5|0)===(p.i/5|0)))p.i=n}}

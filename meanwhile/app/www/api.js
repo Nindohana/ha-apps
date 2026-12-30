@@ -17,8 +17,15 @@ async function look(){
  sub=await sw.pushManager.getSubscription();if(sub&&Notification.permission==='granted'){post('/api/push',{sub:sub.toJSON()}).catch(()=>{});return state='on'}
  return state='ask'}
 return{now:()=>Date.now()+skew,photo,maxBytes:9e5,
- async load(){const d=await call('/api/view'+(last?'?rev='+last.rev+'.'+last.today.d:''));if(!d.same)last=d;return last},
+ async load(){const d=await call('/api/view'+(last?'?rev='+encodeURIComponent(last.tag):''));if(!d.same)last=d;return last},
  async act(type,v){if(type==='photo')v={...v,selfie:await send(v.selfie),front:await send(v.front)};return last=await post('/api/act',{type,v})},
+ // the phone's position, only when asked for in Settings
+ locate:()=>new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(p=>ok({lat:p.coords.latitude,lon:p.coords.longitude}),no,{enableHighAccuracy:false,timeout:2e4,maximumAge:6e5}):no(new Error('none'))),
+ place:async p=>last=await post('/api/place',{at:p}),
+ // at each start: the time zone follows the phone, and a shared position is refreshed if it is already allowed
+ async follow(v){const w=v.where[v.me],tz=Intl.DateTimeFormat().resolvedOptions().timeZone,o={};if(tz&&tz!==w.tz)o.tz=tz;
+  if(w.on&&Date.now()-w.at>108e5&&navigator.permissions){const s=await navigator.permissions.query({name:'geolocation'}).catch(()=>null);if(s&&s.state==='granted'){const c=await api.locate().catch(()=>null);if(c)o.at={lat:Math.round(c.lat*10)/10,lon:Math.round(c.lon*10)/10}}}
+  return Object.keys(o).length?last=await post('/api/place',o):null},
  async start(cb){await cb();look().catch(()=>state='none').then(()=>document.dispatchEvent(new Event('mw-push')))},
  push:{state:()=>state,
   async on(){if(await Notification.requestPermission()!=='granted'){state=Notification.permission==='denied'?'blocked':'ask';return state}

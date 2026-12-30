@@ -13,31 +13,34 @@ const heart='<svg viewBox="0 0 24 24" fill="FILL" stroke="currentColor" stroke-w
 const envelope='<svg viewBox="0 0 92 66" aria-hidden="true"><rect x="1" y="1" width="90" height="64" rx="9" fill="var(--sky2)"/><path d="M1 60 36 32h20l35 28a9 9 0 0 1-8 5H9a9 9 0 0 1-8-5z" fill="var(--sky1)"/><path d="M2 7a9 9 0 0 1 8-6h72a9 9 0 0 1 8 6L51 39a8 8 0 0 1-10 0z" fill="var(--h1)"/><circle cx="46" cy="37" r="13" fill="var(--act)"/><path d="M46 44c-5-3.600-7-6-7-8.600 0-4 5-5.400 7-1.900 2-3.500 7-2.100 7 1.900 0 2.600-2 5-7 8.600z" fill="var(--onact)"/></svg>';
 const seal=(b,s)=>`<div class="seal">${envelope}<div><b>${esc(b)}</b><span>${esc(s)}</span></div></div>`;
 
-/* ---------- the two houses and their lanterns ---------- */
-function scene(){
- const s=$('#scene'),w=s.clientWidth,H=236;if(!w||!V)return;
- const n=w<560?7:9,st=V.strip.slice(-n),xl=Math.max(46,w*.12),xr=w-xl,yl=88,yr=62,sag=Math.min(70,26+w*.04),T=V.today;
- const at=t=>[(1-t)**2*xl+2*t*(1-t)*w/2+t*t*xr,(1-t)**2*yl+2*t*(1-t)*((yl+yr)/2+sag)+t*t*yr];
- const win=(x,y,on,a=13,b=15)=>`<rect x="${x}" y="${y}" width="${a}" height="${b}" rx="2" fill="${on?'var(--lamp)':'#00000040'}"/>`;
- let o=`<circle cx="${w/2}" cy="150" r="${Math.min(78,w*.17)}" fill="var(--sun)"/>
- <path d="M0 176Q${w*.16} 128 ${w*.34} 168T${w*.68} 164T${w} 150V${H}H0z" fill="var(--h1)"/>
- <path d="M0 196Q${w*.24} 158 ${w*.46} 196T${w} 184V${H}H0z" fill="var(--h2)"/>`;
- // left house, always the person looking: one window for the questions, one for the photo
- o+=`<path d="M${xl+12} 92v-26h9v34z" fill="var(--h3)"/><rect x="${xl-27}" y="112" width="54" height="60" fill="var(--h3)"/><path d="M${xl-36} 116 ${xl} 82l36 34z" fill="var(--h2)"/><path d="M${xl} 82l36 34H${xl+12}z" fill="#00000026"/>`+win(xl-18,124,T.five.mine,15,17)+win(xl+5,124,T.photo.mine,15,17);
- // right building, always the other one
- o+=`<rect x="${xr-25}" y="66" width="50" height="112" fill="var(--h3)"/><rect x="${xr+7}" y="66" width="18" height="112" fill="#00000030"/><rect x="${xr-29}" y="60" width="58" height="8" rx="2" fill="var(--h2)"/>`+[0,1,2].map(r=>win(xr-18,78+r*24,T.five.theirsIn&&r<2)+win(xr+4,78+r*24,T.photo.theirsIn&&r>0)).join('');
- o+=`<path d="M0 158Q${w*.2} 150 ${w*.4} 208T${w*.5} ${H}H0z" fill="var(--h3)"/><path d="M${w} 160Q${w*.8} 154 ${w*.62} 206T${w*.46} ${H}H${w}z" fill="var(--h3)"/><rect y="222" width="${w}" height="16" fill="var(--h3)"/>`;
- o+=`<path d="M${xl} ${yl}Q${w/2} ${(yl+yr)/2+sag} ${xr} ${yr}" fill="none" stroke="var(--h3)" stroke-width="2"/>`;
- // each lantern fills with the four pieces of its day
- st.forEach((d,i)=>{const [x,y]=at((i+1.1)/(n+1.2)),r=i===n-1?12:10,cy=y+16,f=d.n/4,top=cy+r+1-2*(r+1)*f;
-  o+=`<g>${d.n===4?`<circle cx="${x}" cy="${cy}" r="${r+9}" fill="var(--lamp)" opacity=".38"/>`:''}<path d="M${x} ${y}v5" stroke="var(--h3)" stroke-width="2"/><ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r+1}" fill="${d.n?'var(--sky1)':'none'}"/>${d.n?`<clipPath id="k${i}"><rect x="${x-r}" y="${top}" width="${2*r}" height="${2*r+4}"/></clipPath><ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r+1}" fill="var(--lamp)" clip-path="url(#k${i})"/>`:''}<ellipse cx="${x}" cy="${cy}" rx="${r}" ry="${r+1}" fill="none" stroke="var(--h3)" stroke-width="2" ${d.before?'opacity=".35"':''}/><rect x="${x-5}" y="${y+3}" width="10" height="4" rx="1" fill="var(--h3)"/><title>${esc(day(d.at)+': '+(d.before?'before you started':d.n+' of 4 pieces'))}</title></g>`});
- o+=`<text x="${xl}" y="203" text-anchor="middle" fill="#ffe9e6">${esc(me())}</text><text x="${xr}" y="203" text-anchor="middle" fill="#ffe9e6">${esc(you())}</text>`;
- s.setAttribute('viewBox',`0 0 ${w} ${H}`);s.innerHTML=o;
- s.setAttribute('aria-label',`Two houses joined by a string of lanterns. ${st.filter(d=>d.n===4).length} of the last ${n} days are fully lit.`)}
+/* ---------- the first screen: two places, their time and their weather ---------- */
+const clock=()=>(api.clock||api.now)();
+const WX={clear:['Clear','<circle cx="12" cy="12" r="4.500"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300 19 19M19 5l-1.700 1.700M6.700 17.300 5 19"/>'],clouds:['Clouds','<path d="M7 18h9.500a3.800 3.800 0 0 0 .3-7.600A5.500 5.500 0 0 0 6.300 11 3.500 3.500 0 0 0 7 18z"/><path d="M15 5.500A4 4 0 0 1 20.500 9"/>'],overcast:['Overcast','<path d="M7 18h9.500a3.800 3.800 0 0 0 .3-7.600A5.500 5.500 0 0 0 6.300 11 3.500 3.500 0 0 0 7 18z"/>'],fog:['Fog','<path d="M4 8h13M7 12h13M4 16h12M9 20h8"/>'],rain:['Rain','<path d="M7 14h9.500a3.800 3.800 0 0 0 .3-7.600A5.500 5.500 0 0 0 6.300 7 3.500 3.500 0 0 0 7 14zM8 17.500l-1 3M12.500 17.500l-1 3M17 17.500l-1 3"/>'],snow:['Snow','<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6l-2-2M12 6l2-2M12 18l-2 2M12 18l2 2"/>'],storm:['Storm','<path d="M7 14h9.500a3.800 3.800 0 0 0 .3-7.600A5.500 5.500 0 0 0 6.300 7 3.500 3.500 0 0 0 7 14zM13 13l-3 4.500h3.500L11 22"/>']};
+const moonIcon='<path d="M20 14.500A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10.500z"/>';
+const local=(tz,o)=>{try{return new Intl.DateTimeFormat('en-GB',{timeZone:tz,...o}).format(new Date(clock()))}catch{return''}};
+// what one side looks like now: from the real sunrise and sunset when the weather is known, else from the hour
+function moment(p){const now=clock(),near=t=>t+Math.round((now-t)/864e5)*864e5,m=6e4,w=p.w;let s;
+ if(w&&w.rise&&w.set){const a=near(w.rise),b=near(w.set);s=Math.abs(now-a)<40*m?'dawn':now>b-45*m&&now<b+40*m?'dusk':(a<b?now>a&&now<b:now>a||now<b)?'day':'night'}
+ else{const [h,i]=(local(p.tz,{hour:'2-digit',minute:'2-digit'})||'12:00').split(':'),x=+h+i/60;s=x<5?'night':x<6.5?'dawn':x<17.5?'day':x<19?'dusk':'night'}
+ const month=new Date(now).getMonth(),north=p.south==null?!/^(Pacific\/(Noumea|Auckland|Fiji|Tahiti)|Australia|Antarctica|Indian|Africa\/(Johannesburg|Maputo|Harare)|America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Lima))/.test(p.tz||''):!p.south;
+ return{m:s,wx:w?w.c:'',summer:(month>3&&month<10)===north}}
+function doing(i){const f=V.today.five,p=V.today.photo,own=i===V.me,a=own?!!f.mine:f.theirsIn,b=own?!!p.mine:p.theirsIn;
+ return a&&b?'All done':a||b?'Ongoing':'Not yet'}
+let drawn='';
+function home(){
+ if(!V)return;const P=V.where||[{},{}],S=P.map(moment),key=api.scene?api.scene(V.today.d):Scenes.key(V.today.d);
+ // the whole picture on Today, a strip of the same one on the other tabs, always across the full width
+ const h=$('#home'),big=tab()==='today',w=h.clientWidth||390,H=Math.round(big?(w<=480?w*372/390:Math.max(458,w/2.200)):$('#ttl').hidden?Math.max(w<=480?132:150,w/6):Math.max(232,w/6)),uh=big?372:Math.min(372,Math.max(128,H*390/Math.max(w,480))),uw=w/H*uh;
+ const look=JSON.stringify([key,S,w,H]);if(look!==drawn||!h.firstElementChild){drawn=look;h.innerHTML=`<svg height="${H}" viewBox="${(195-uw/2).toFixed(1)} ${big?0:Math.min(Scenes.MINI[key],372-uh).toFixed(1)} ${uw.toFixed(1)} ${uh}" preserveAspectRatio="xMidYMid slice" ${big?`role="img" aria-label="${esc(Scenes.NAME[key])}"`:'aria-hidden="true"'}>${Scenes.draw(key,S)}</svg>${big?'<div class="who"></div><div class="who r"></div>':''}`}
+ h.querySelectorAll('.who').forEach((e,i)=>{const p=P[i],w=p.w;e.style.color=Scenes.dark(key,S[i])?'#3a0a26':'#ffe9e6';
+  e.innerHTML=`<b>${esc(V.names[i])}</b><time>${p.tz?esc(local(p.tz,{hour:'2-digit',minute:'2-digit'}).replace(/^0/,'')):''}</time>${w?`<span class="wx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${w.c==='clear'&&S[i].m==='night'?moonIcon:WX[w.c][1]}</svg>${Math.round(w.t)}° ${WX[w.c][0]}</span>`:''}<span class="st_">${esc(doing(i))}</span>`})}
+setInterval(home,15e3);
+const wide=new ResizeObserver(()=>home());wide.observe($('#home'));
 
 /* ---------- sharing one question on WhatsApp ---------- */
+const BUBBLE='<path d="M4 5h16v11h-9l-5 4v-4H4z"/>',BUOY='<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.500"/><path d="M5.600 5.600l3.900 3.900M14.500 14.500l3.900 3.900M18.400 5.600l-3.900 3.900M9.500 14.500l-3.900 3.900"/>';
 // a plain link: WhatsApp opens with the text ready, and nothing is sent before the person chooses the chat
-const share=t=>`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11h-9l-5 4v-4H4z"/></svg>Discuss on WhatsApp</a>`;
+const share=(t,help)=>`<a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(t)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${help?BUOY:BUBBLE}</svg>${help?'Help me':'Discuss on WhatsApp'}</a>`;
 const both=(q,a,b)=>`*${q}*\n${me()}: ${a}\n${you()}: ${b}`;
 
 /* ---------- five questions ---------- */
@@ -70,7 +73,7 @@ function photo(v){
 function today(){
  const v=V.today,w=waiting(),n=games.total-games.done('me'),gw=games.waiting();
  const st=api.push?api.push.state():'none',bell=st==='ask'||st==='install'?`<section class="bell"><p>${st==='ask'?`Know when ${esc(you())} has answered.`:TELL.install}</p>${st==='ask'?'<button class="go" data-do="notify">Turn on notifications</button>':''}</section>`:'';
- return `${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
+ return `<div class="meta"><span>${V.streak?plural(V.streak,'day')+' in a row':'Start a streak together'}</span><span>New day in ${left()}</span></div>${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
  <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>${n?plural(n,'puzzle')+' to finish':'All your puzzles are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
  <section><h2 class="st">Ask ${esc(you())} something</h2><p class="by">Your question becomes the fifth one on the next free day. It stays a surprise until then.</p>
  <input type="text" id="own" maxlength="200" aria-label="Your question" placeholder="What have you always wanted to ask?" value="${esc(ls.get(key('own'),''))}">
@@ -82,7 +85,7 @@ function journal(){
   const part=(k,draw,name)=>{const p=v[k];if(p.open||late===k+v.d)return draw(v);if(p.mine)return seal(`${you()} has not sent ${name}`,'Yours stays sealed until then.');
    return `${p.theirsIn?seal(`${you()} sent ${name}, you did not`,'It is never too late to open it.'):''}<div class="row"><button data-do="late" data-d="${v.d}" data-k="${k}">${k==='five'?'Answer the five questions':'Add my photo'}</button></div>`};
   const p=part('photo',photo,'a photo'),q=part('five',five,'five answers');
-  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full lantern':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}</article>`}).join('')}
+  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full day':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}</article>`}).join('')}
 
 /* ---------- quizzes ---------- */
 const packs={};Bank.themes.forEach(([k,t,Q])=>Q.forEach((q,i)=>packs[k+'-'+i]={id:k+'-'+i,k,theme:t,kind:q[0],title:q[1],items:q[2]}));
@@ -96,7 +99,7 @@ const qli=(id,home)=>{const p=packs[id],q=quizOf(id),n=q.open&&seen()[id]!==q.ru
  return `<div class="li"><div><b>${esc(p.title)}</b><span>${home?esc(p.theme)+'. ':''}${n?`${esc(you())} has answered. `:''}${esc(n?'See how you match.':t)}</span></div><button data-do="quiz" data-id="${id}" class="${turn||n?'go':''}">${turn?'Play':q.open?'Results':'Open'}</button></div>`};
 const hits=(g,a)=>g.filter((x,i)=>x===a[i]).length;
 const tally=(p,q)=>p.kind==='know'?`You guessed ${hits(q.mine.g,q.theirs.a)} of ${q.items.length}, ${you()} ${hits(q.theirs.g,q.mine.a)}.`:`${hits(q.mine.a,q.theirs.a)} of ${q.items.length} in common.`;
-const back=t=>`<button class="back" data-do="back">Back to ${esc(t)}</button>`;
+const back=t=>`<button class="back" data-do="back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11.500 5.500 5 12l6.500 6.500"/></svg>Back to ${esc(t)}</button>`;
 const bar=(i,n)=>`<div class="bar" aria-hidden="true">${Array.from({length:n},(_,k)=>`<i class="${k<i?'on':k===i?'now':''}"></i>`).join('')}</div>`;
 function quizzes(){
  if(G&&G.g==='play'&&packs[G.id])return back(packs[G.id].theme)+playQuiz();
@@ -104,50 +107,51 @@ function quizzes(){
  const w=waiting(),f=fresh();
  return `${w.length?`<section><h2 class="st">${esc(you())} is waiting for you</h2>${w.map(id=>qli(id,1)).join('')}</section>`:''}${f.length?`<section><h2 class="st">New results</h2>${f.map(id=>qli(id,1)).join('')}</section>`:''}
  <section><div class="hd"><h2 class="st">Pick a theme</h2><button data-do="surprise">Surprise me</button></div><div class="themes">${Bank.themes.map(([k,t,Q],i)=>{const n=Q.filter((q,j)=>quizOf(k+'-'+j).runs>1||quizOf(k+'-'+j).open).length;return `<button data-do="cat" data-k="${k}" class="l${(i+(i>>2))%4}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICON[k]}"/></svg><b>${esc(t)}</b><span>${n?`${n} of ${Q.length} played`:`${Q.length} quizzes`}</span></button>`}).join('')}</div></section>`}
+const said=(w,x)=>`<p class="say"><b>${esc(w)}</b>${esc(x)}</p>`;
 function playQuiz(){
  const p=packs[G.id],q=quizOf(G.id),n=p.items.length,know=p.kind==='know';
  if(q.open&&!G.again)return result(p,q);
- if(q.mine&&!q.open)return `<h2 class="q">${esc(p.title)}</h2>${seal('Your answers are sealed',`The result appears when ${you()} has played too.`)}<div class="row"><button data-do="surprise">Another quiz</button></div>`;
+ if(q.mine&&!q.open)return `<h2 class="q">${esc(p.title)}</h2>${seal('Your answers are sealed',`The result appears when ${you()} has played too.`)}${q.mine.c?`<h3 class="cm" style="margin-top:26px">Your comments</h3><p class="by">${esc(you())} sees each one on its question.</p>${p.items.map((it,k)=>q.mine.c[k]?said(know?ask(it[0],'your'):p.kind==='pair'?it.join(' or '):cap(it),q.mine.c[k]):'').join('')}`:''}<div class="row"><button data-do="surprise">Another quiz</button></div>`;
  const i=know?G.h.length:G.a.length,guess=know&&G.a.length>G.h.length;
  if(i>=n)return `${bar(n,n)}<h2 class="q">${q.theirsIn?`Done. Ready to compare with ${esc(you())}?`:'Done. Seal your answers?'}</h2><div class="row"><button class="go" data-do="send">${q.theirsIn?'Show the result':'Seal and send'}</button><button data-do="undo">Previous</button></div>`;
- const it=p.items[i],undo=G.a.length?'<div class="row"><button data-do="undo">Previous</button></div>':'';
- if(know)return `${bar(i,n)}<p class="by">Question ${i+1} of ${n}. ${guess?`<b class="gs">Now guess ${esc(you())}</b>`:'About you'}</p><h2 class="q">${esc(ask(it[0],guess?pos(you()):'your'))}</h2><div class="opts ${guess?'guess':''}">${it[1].map((o,k)=>`<button data-do="pick" data-k="${k}">${esc(o)}</button>`).join('')}</div>${undo}`;
- if(p.kind==='pair')return `${bar(i,n)}<p class="by">${esc(p.title)}. Do not think, just choose.</p><div class="opts pair">${it.map((o,k)=>`<button data-do="pick" data-k="${k}">${esc(o)}</button>`).join('')}</div>${undo}`;
- return `${bar(i,n)}<p class="by">Who is more likely to…</p><h2 class="q">${esc(it)}?</h2><div class="opts pair">${[V.me,1-V.me].map(k=>`<button data-do="pick" data-k="${k}">${k===V.me?'Me':esc(you())}</button>`).join('')}</div>${undo}`}
+ // a comment belongs to the question, so in "know" quizzes both halves of a question share it
+ const it=p.items[i],c=G.c&&G.c[i]||'',open=c||G.co===i,note=q.notes&&q.notes[i]?said(you(),q.notes[i]):'';
+ const undo=`${open?`<label class="cm" for="cm">Your comment for ${esc(you())}</label><textarea id="cm" data-c="${i}" maxlength="500" placeholder="${esc(you())} sees it on this question">${esc(c)}</textarea>`:''}${G.a.length||!open?`<div class="row">${G.a.length?'<button data-do="undo">Previous</button>':''}${open?'':`<button data-do="comment" data-k="${i}"><svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${BUBBLE}<path d="M12 7.800v5.400M9.300 10.500h5.400"/></svg>Comment</button>`}</div>`:''}`;
+ if(know)return `${bar(i,n)}<p class="by">Question ${i+1} of ${n}. ${guess?`<b class="gs">Now guess ${esc(you())}</b>`:'About you'}</p><h2 class="q">${esc(ask(it[0],guess?pos(you()):'your'))}</h2>${note}<div class="opts ${guess?'guess':''}">${it[1].map((o,k)=>`<button data-do="pick" data-k="${k}">${esc(o)}</button>`).join('')}</div>${undo}`;
+ if(p.kind==='pair')return `${bar(i,n)}<p class="by">${esc(p.title)}. Do not think, just choose.</p>${note}<div class="opts pair">${it.map((o,k)=>`<button data-do="pick" data-k="${k}">${esc(o)}</button>`).join('')}</div>${undo}`;
+ return `${bar(i,n)}<p class="by">Who is more likely to…</p><h2 class="q">${esc(it)}?</h2>${note}<div class="opts pair">${[V.me,1-V.me].map(k=>`<button data-do="pick" data-k="${k}">${k===V.me?'Me':esc(you())}</button>`).join('')}</div>${undo}`}
 // "Sam's comfort food", the real answer, and what the other one thought
 const line=(it,who,a,by,g)=>`*${ask(it[0],pos(who))}*\n${it[1][a]} (${g===a?by+' knew':by+' guessed: '+it[1][g]})`;
 function result(p,q){
- const n=q.items.length,m=q.mine,t=q.theirs,s=seen();if(s[p.id]!==q.runs){s[p.id]=q.runs;ls.set(key('seen'),s)}
+ const n=q.items.length,m=q.mine,t=q.theirs,s=seen();
+ // the comments under one question, on the page and in the WhatsApp message
+ const notes=i=>[[you(),t],[me(),m]].filter(([,x])=>x.c&&x.c[i]).map(([w,x])=>[w,x.c[i]]),say=i=>notes(i).map(([w,x])=>said(w,x)).join(''),sent=i=>notes(i).map(([w,x])=>`\n\u{1F4AC} ${w}: ${x}`).join('');if(s[p.id]!==q.runs){s[p.id]=q.runs;ls.set(key('seen'),s)}
  const again='<div class="row" style="margin-top:26px"><button data-do="again">Play it again</button><button data-do="surprise">Another quiz</button></div>';
  if(p.kind==='know'){const a=hits(m.g,t.a),b=hits(t.g,m.a),x=(a+b)/(2*n);
   return `<h2 class="q">${x>.8?'You know each other by heart.':x>.5?'You two pay attention.':x>.25?'Good, with room for surprises.':'So much left to discover.'}</h2><div class="score"><div><span class="big">${a}/${n}</span><span>You guessed ${esc(you())}</span></div><div><span class="big">${b}/${n}</span><span>${esc(you())} guessed you</span></div></div>
-  ${q.items.map((it,i)=>{const o=k=>esc(it[1][k]);return `<div class="res"><b>${esc(ask(it[0],'your'))}</b><span>${o(m.a[i])}. ${t.g[i]===m.a[i]?`<em class="ok">${esc(you())} knew.</em>`:`${esc(you())} guessed: ${o(t.g[i])}.`}</span><b class="sub">${esc(ask(it[0],pos(you())))}</b><span>${o(t.a[i])}. ${m.g[i]===t.a[i]?'<em class="ok">You knew.</em>':`You guessed: ${o(m.g[i])}.`}</span>${share(line(it,me(),m.a[i],you(),t.g[i])+'\n\n'+line(it,you(),t.a[i],me(),m.g[i]))}</div>`}).join('')}${again}`}
+  ${q.items.map((it,i)=>{const o=k=>esc(it[1][k]);return `<div class="res"><b>${esc(ask(it[0],'your'))}</b><span>${o(m.a[i])}. ${t.g[i]===m.a[i]?`<em class="ok">${esc(you())} knew.</em>`:`${esc(you())} guessed: ${o(t.g[i])}.`}</span><b class="sub">${esc(ask(it[0],pos(you())))}</b><span>${o(t.a[i])}. ${m.g[i]===t.a[i]?'<em class="ok">You knew.</em>':`You guessed: ${o(m.g[i])}.`}</span>${say(i)}${share(line(it,me(),m.a[i],you(),t.g[i])+'\n\n'+line(it,you(),t.a[i],me(),m.g[i])+sent(i))}</div>`}).join('')}${again}`}
  const a=hits(m.a,t.a),who=k=>k===V.me?'you':you();
  return `<div class="big">${a}/${n}</div><h2 class="q" style="margin-top:10px">${a===n?'The same answer every time.':a>=n*.6?'Very much in tune.':a>=n*.35?'A little of both.':'Opposites, clearly.'}</h2>
- ${q.items.map((it,i)=>{const same=m.a[i]===t.a[i];return p.kind==='pair'?`<div class="res">${same?`<span class="ok">Both: ${esc(it[m.a[i]])}</span>`:`<b>${esc(it[0])} or ${esc(it[1][0].toLowerCase()+it[1].slice(1))}</b><span>You: ${esc(it[m.a[i]])}. ${esc(you())}: ${esc(it[t.a[i]])}.</span>`}${share(both(it[0]+' or '+it[1][0].toLowerCase()+it[1].slice(1)+'?',it[m.a[i]],it[t.a[i]]))}</div>`:`<div class="res"><b>${esc(cap(it))}</b><span class="${same?'ok':''}">${same?`You agree: ${esc(who(m.a[i]))}.`:(m.a[i]===V.me?'You both said “me”.':'You each named the other.')}</span>${share(both('Who is more likely to '+it+'?',V.names[m.a[i]],V.names[t.a[i]]))}</div>`}).join('')}${again}`}
+ ${q.items.map((it,i)=>{const same=m.a[i]===t.a[i];return p.kind==='pair'?`<div class="res">${same?`<span class="ok">Both: ${esc(it[m.a[i]])}</span>`:`<b>${esc(it[0])} or ${esc(it[1][0].toLowerCase()+it[1].slice(1))}</b><span>You: ${esc(it[m.a[i]])}. ${esc(you())}: ${esc(it[t.a[i]])}.</span>`}${say(i)}${share(both(it[0]+' or '+it[1][0].toLowerCase()+it[1].slice(1)+'?',it[m.a[i]],it[t.a[i]])+sent(i))}</div>`:`<div class="res"><b>${esc(cap(it))}</b><span class="${same?'ok':''}">${same?`You agree: ${esc(who(m.a[i]))}.`:(m.a[i]===V.me?'You both said “me”.':'You each named the other.')}</span>${say(i)}${share(both('Who is more likely to '+it+'?',V.names[m.a[i]],V.names[t.a[i]])+sent(i))}</div>`}).join('')}${again}`}
 
 /* ---------- games, drawn by games.js ---------- */
 const games=makeGames({V:()=>V,you,esc,ls,key,left,render,toast,act,share,pair:both,active:()=>tab()==='games'&&G&&games.all[G.g]?G.g:null});
 const play=()=>G&&games.all[G.g]?back('games')+games.all[G.g].draw():`<section>${games.list()}</section>`;
 
 /* ---------- drawing the page ---------- */
-function headline(){const v=V.today,a=v.five,b=v.photo;
- if(v.n===4)return 'Today’s lantern is lit.';if(a.mine&&b.mine)return `Sealed until ${you()} ${a.theirsIn?'takes a photo':b.theirsIn?'answers':'is done too'}.`;
- if(a.mine)return b.theirsIn?`${pos(you())} photo waits for yours.`:'Now, a photo.';if(b.mine)return a.theirsIn?`${you()} has answered. Your turn.`:'Five questions to go.';
- return a.theirsIn||b.theirsIn?`${you()} was here. Your turn.`:'Five questions and a photo'}
 function render(){
  if(!V)return;const t=tab(),e=document.activeElement,f=e&&$('#main').contains(e)?(e.id?'#'+CSS.escape(e.id):e.dataset.do?`[data-do="${e.dataset.do}"]${e.dataset.k!=null?`[data-k="${e.dataset.k}"]`:''}`:''):'';
  document.querySelectorAll('nav a').forEach(a=>a.hash==='#'+t?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
- $('#scene').style.display=t==='today'?'':'none';$('#sky').style.paddingBottom=t==='today'?'':'24px';
- $('#head').textContent=t==='games'?'Six games for two':t==='quizzes'?'How well do you two match?':t==='journal'?'Every day you both kept':headline();
- const st=V.streak?plural(V.streak,'day')+' in a row':'Light a lantern together';
- $('#sub').textContent=t==='games'?`A new puzzle opens once you and ${you()} have both finished.`:t==='quizzes'?`${Object.keys(packs).length} quizzes in ${Bank.themes.length} themes. Play whenever you are awake.`:t==='journal'?st+'.':`${st}. New day in ${left()}.`;
- $('#main').innerHTML=({today,quizzes,games:play,journal})[t]();scene();
+ $('#ttl').hidden=t==='today'||t!=='journal'&&!!G&&(t==='games'?!!games.all[G.g]:!games.all[G.g]);
+ $('#head').textContent=t==='games'?'Six games for two':t==='quizzes'?'How well do you two match?':t==='journal'?'Every day you both kept':'Today';
+ const st=V.streak?plural(V.streak,'day')+' in a row':'Start a streak together';
+ $('#sub').textContent=t==='games'?`A new puzzle opens once you and ${you()} have both finished.`:t==='quizzes'?`${Object.keys(packs).length} quizzes in ${Bank.themes.length} themes. Play whenever you are awake.`:t==='journal'?st+'.':'';
+ $('#main').innerHTML=({today,quizzes,games:play,journal})[t]();home();
  if(f){const n=$('#main').querySelector(f);if(n)n.focus({preventScroll:true})}}
 let tt;function toast(m){const e=$('#toast');if(!e)return;e.textContent=m;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,2600)}
 async function load(){try{V=await api.load();render()}catch(e){toast('No connection. Trying again soon.')}}
 async function act(type,v,ok){if(busy)return false;busy=true;act.err=null;try{V=await api.act(type,v);if(ok)toast(ok);return true}catch(e){act.err=e;if(!e.code)toast(e.user?e.message:'Not saved. Check your connection and try again.');return false}finally{busy=false}}
-const below=()=>$('#sky').offsetHeight+$('#sky').offsetTop,keep=()=>ls.set(key('g'),G);
+const below=()=>$('#top').offsetHeight+$('#top').offsetTop,keep=()=>ls.set(key('g'),G);
 const go=g=>{G=g;games.leave();keep();render();if(g||scrollY>below())scrollTo(0,below())};
 const DO={
  move(b){const d=+b.dataset.d,i=ls.get(key('s'+d),0),n=+b.dataset.k;if(n>0&&!draft(d)[i].trim())return toast('Write something first, even one word.');ls.set(key('s'+d),i+n);render();$('#t'+d).focus({preventScroll:true})},
@@ -164,11 +168,12 @@ const DO={
  surprise(){const l=Object.keys(packs).filter(id=>!quizOf(id).runs&&id!==(G&&G.id));if(!l.length)return toast('You have opened every quiz. Pick one to play again.');go({g:'play',id:l[Math.floor(Math.random()*l.length)],a:[],h:[]})},
  back(){go(G&&G.g==='play'?{g:'cat',k:packs[G.id].k}:null)},
  pick(b){(packs[G.id].kind==='know'&&G.a.length>G.h.length?G.h:G.a).push(+b.dataset.k);keep();render()},
+ comment(b){G.co=+b.dataset.k;keep();render();$('#cm').focus()},
  undo(){(packs[G.id].kind==='know'&&G.a.length===G.h.length?G.h:G.a).pop();keep();render()},
- async send(){const p=packs[G.id];if(await act('quiz',{id:G.id,a:G.a,g:p.kind==='know'?G.h:null},quizOf(G.id).theirsIn?'':'Sealed'))go({g:'play',id:G.id,a:[],h:[]})},notify:togglePush,...games.do};
+ async send(){const p=packs[G.id];if(await act('quiz',{id:G.id,a:G.a,g:p.kind==='know'?G.h:null,c:p.items.map((x,i)=>G.c&&G.c[i]||'')},quizOf(G.id).theirsIn?'':'Sealed'))go({g:'play',id:G.id,a:[],h:[]})},notify:togglePush,...games.do};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do](b)});
 document.addEventListener('submit',e=>{if(e.target.id==='digf'){e.preventDefault();DO.dig()}});
-document.addEventListener('input',e=>{const t=e.target,d=t.dataset.d;if(t.id==='own')ls.set(key('own'),t.value);else if(t.tagName==='TEXTAREA'){const a=draft(d);a[t.dataset.i]=t.value;ls.set(key('a'+d),a)}else if(t.classList.contains('cap')){shot(d).text=t.value;ls.set(key('ph'+d),shot(d))}});
+document.addEventListener('input',e=>{const t=e.target,d=t.dataset.d;if(t.id==='own')ls.set(key('own'),t.value);else if(t.id==='cm'){(G.c=G.c||{})[t.dataset.c]=t.value;G.co=+t.dataset.c;keep()}else if(t.tagName==='TEXTAREA'){const a=draft(d);a[t.dataset.i]=t.value;ls.set(key('a'+d),a)}else if(t.classList.contains('cap')){shot(d).text=t.value;ls.set(key('ph'+d),shot(d))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.type!=='file'||!t.files[0])return;const d=t.dataset.d,s=shot(d);
  try{s[t.dataset.k]=await shrink(t.files[0]);ls.set(key('ph'+d),s);render()}catch{toast('This picture cannot be read. Try a JPEG or PNG.')}});
 document.addEventListener('keydown',e=>{if(!V||e.ctrlKey||e.metaKey||e.altKey||$('#dlg').open||e.target.matches('input,textarea'))return;games.press(e)});
@@ -179,12 +184,16 @@ const TELL={on:'Notifications are on for this device.',ask:'Get a notification w
 function pushBox(){const s=api.push?api.push.state():'none',b=$('#push');$('#tell').hidden=s==='none';if(s==='none')return;$('#tell p').textContent=TELL[s];b.hidden=s!=='on'&&s!=='ask';b.textContent=s==='on'?'Turn off':'Turn on'}
 async function togglePush(){try{const s=await api.push[api.push.state()==='on'?'off':'on']();if(s==='blocked')toast('Notifications are blocked in your phone settings.')}catch{toast('Notifications could not be turned on. Try again.')}pushBox();render()}
 $('#push').onclick=togglePush;document.addEventListener('mw-push',()=>{pushBox();if(!document.activeElement.matches('textarea,input'))render()});
-$('#names').onclick=()=>{if(!V)return;pushBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
+// position: rounded to about ten kilometres before it leaves the phone; the other person only sees the weather
+function spotBox(m){const w=(V.where||[])[V.me]||{};$('#spot p').textContent=m||(w.on?'Your weather is shown on the first screen. Only your approximate area is kept, and '+you()+' never sees it.':'Show your weather on the first screen. Your phone will ask for your position, and only the approximate area is kept.');$('#spoton').textContent=w.on?'Update my position':'Use my position';$('#spotoff').hidden=!w.on}
+async function setSpot(p){V=await api.place(p);render();spotBox()}
+$('#spoton').onclick=async()=>{const b=$('#spoton');b.disabled=true;spotBox('Looking for your position…');try{const c=await api.locate();await setSpot({lat:Math.round(c.lat*10)/10,lon:Math.round(c.lon*10)/10})}catch(e){spotBox(e&&e.code===1?'Your position is blocked. Allow it for this app in your phone settings, then try again.':'Your position could not be found. Try again in a moment.')}b.disabled=false};
+$('#spotoff').onclick=()=>setSpot(null).catch(()=>spotBox('Not saved. Try again.'));
+$('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{if($('#dlg').returnValue==='ok'&&await act('names',{names:[$('#n0').value,$('#n1').value]}))render();$('#dlg').returnValue=''});
 addEventListener('hashchange',()=>{late=null;games.leave();render();if(scrollY>below())scrollTo(0,below())});
-const size=new ResizeObserver(scene);size.observe($('#sky'));
 // other person's news, and the change of day, without disturbing what is being typed
-async function refresh(){if(document.hidden||busy||!V||document.activeElement.matches('textarea,input'))return;const old=V.rev,d=V.today.d;try{const n=await api.load();if(busy)return;V=n;if(n.today.d!==d)games.reset();if(n.rev!==old||n.today.d!==d)render()}catch{}}
+async function refresh(){if(document.hidden||busy||!V||document.activeElement.matches('textarea,input'))return;const old=V.tag||V.rev,d=V.today.d;try{const n=await api.load();if(busy)return;V=n;if(n.today.d!==d)games.reset();if((n.tag||n.rev)!==old||n.today.d!==d)render()}catch{}}
 setInterval(refresh,2e4);document.addEventListener('visibilitychange',refresh);document.addEventListener('mw-refresh',refresh);
-api.start(async()=>{G=null;late=null;shots={};try{V=await api.load()}catch{return toast('No connection. Try again in a moment.')}games.reset();G=ls.get(key('g'),null);render()});
+api.start(async()=>{G=null;late=null;shots={};try{V=await api.load()}catch{return toast('No connection. Try again in a moment.')}games.reset();G=ls.get(key('g'),null);render();if(api.follow)api.follow(V).then(v=>{if(v){V=v;render()}}).catch(()=>{})});
 }

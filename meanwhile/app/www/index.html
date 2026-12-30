@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Meanwhile">
 <style>
 @font-face{font-family:"Young Serif";src:url(young-serif.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Bebas Neue";src:url(clock-bebas.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Figtree;src:url(figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
 :root{color-scheme:light dark;--bg:light-dark(#fff,#1d0614);--ink:light-dark(#3a0a26,#ffe9e6);--soft:light-dark(#7a4c65,#d3a8b7);--line:light-dark(#f3d9e0,#4a1b34);--field:light-dark(#fdeef0,#32101f);--act:light-dark(#c9104c,#ff8297);--onact:light-dark(#fff,#2a0718);--sky1:light-dark(#ff9a86,#4a0f35);--sky2:light-dark(#ffd3ba,#a8324f);--sun:light-dark(#fff0dc,#ffc9b0);--h1:light-dark(#f4857a,#8a2347);--h2:light-dark(#c9476a,#5f1539);--h3:light-dark(#5a1238,#30091f);--head:light-dark(#3a0a26,#ffece6);--lamp:#fff2b8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -23,23 +24,23 @@ button.go{background:var(--act);color:var(--onact)}button:disabled{opacity:.45;c
 </style></head><body>
 
 <style>
-#sky{background:linear-gradient(var(--sky1),var(--sky2));color:var(--head)}
-#sky .top{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font-weight:700}
-#sky .top button{background:none;padding:8px 0}
-#sky h1{font-size:clamp(32px,6.6vw,50px);line-height:1.08;margin:10px 0 8px;max-width:17ch}
-#sky p{font-weight:500}
-#scene{display:block;width:100%;height:236px;margin-top:-18px}
-#scene text{font:600 14px Figtree,sans-serif}
+#top{position:relative;overflow:hidden;isolation:isolate}#ttl{position:absolute;box-sizing:border-box;min-height:142px;left:0;right:0;bottom:0;padding-bottom:16px;color:#fff6ef}
+/* the shade keeps the title readable over day and night alike */
+#ttl::before{content:"";position:absolute;z-index:-1;inset:-64px -100vw 0;background:linear-gradient(#2d061e00,#2d061e80 44px,#2d061ec7 84px,#2d061edb)}#ttl h1{font-size:clamp(29px,5.6vw,42px);line-height:1.1;margin:0 0 6px;max-width:22ch}
+#ttl p{margin:0;color:#ffe3dc;font-weight:500}
+#home{position:relative;z-index:-2;overflow:hidden;background:#5a1238;min-height:132px}#home>svg{display:block;width:100%}
+#home .who{position:absolute;top:0;padding:max(22px,env(safe-area-inset-top)) max(20px,3vw) 0;display:grid;line-height:1.4}#home .who.r{right:0;justify-items:end;text-align:right}
+#home b{font-weight:700}#home time{font:400 58px/.86 "Bebas Neue","Arial Narrow",sans-serif;min-height:50px;letter-spacing:.01em}#home .wx{display:flex;align-items:center;gap:6px;font-weight:600}#home .wx svg{width:21px}#home .st_{font-weight:500}
+nav button{margin-left:auto;background:none;width:44px;padding:0;color:inherit;border-radius:12px}nav button svg{width:25px}.meta{display:flex;justify-content:space-between;gap:12px;color:var(--soft);font-weight:500;margin-bottom:22px}
 nav{position:sticky;top:0;z-index:5;background:var(--h3);color:#ffe9e6}
 nav .in{display:flex;gap:4px}
-nav a{color:inherit;text-decoration:none;font-weight:600;padding:14px clamp(9px,2.6vw,18px) 11px;border-bottom:4px solid transparent}
-nav a:first-child{margin-left:calc(-1*clamp(9px,2.6vw,18px))}
+nav a{color:inherit;text-decoration:none;font-weight:600;padding:14px clamp(7px,2.4vw,18px) 11px;border-bottom:4px solid transparent}
+nav a:first-child{margin-left:calc(-1*clamp(7px,2.4vw,18px))}
 nav a[aria-current]{border-color:var(--lamp)}
 nav a:focus-visible{outline-color:var(--lamp);outline-offset:-4px}
 </style>
-<header id="sky"><div class="in"><div class="top"><span>Meanwhile</span><button id="names">Settings</button></div>
-<h1 id="head">Lighting the lanterns…</h1><p id="sub"></p></div><svg id="scene" role="img" aria-label=""></svg></header>
-<nav><div class="in"><a href="#today">Today</a><a href="#quizzes">Quizzes</a><a href="#games">Games</a><a href="#journal">Journal</a></div></nav>
+<header id="top"><div id="home"></div><div class="in" id="ttl"><h1 id="head">One moment…</h1><p id="sub"></p></div></header>
+<nav><div class="in"><a href="#today">Today</a><a href="#quizzes">Quizzes</a><a href="#games">Games</a><a href="#journal">Journal</a><button id="names" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button></div></nav>
 
 <style>
 main{padding-block:30px 90px;min-height:calc(100vh - 55px)}a.bt{color:inherit;text-decoration:none}
@@ -68,10 +69,10 @@ textarea:focus,input[type=text]:focus{outline:0;border-color:var(--act)}
 .flip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.flip img:last-child{inset:12px auto auto 12px;width:32%;height:32%;border-radius:14px;border:3px solid #fff}
 figcaption{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 8px 4px;min-height:54px}figcaption b,figcaption span span{display:block}
 details{margin-top:20px}summary{cursor:pointer;font-weight:600;padding:10px 0;min-height:44px}
-.bell{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--field);border-radius:22px;padding:14px 18px}.bell p{flex:1 1 200px;font-weight:600}#tell{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}#tell p{margin-bottom:10px}section+section{margin-top:52px}.st{color:var(--act)}.seal{max-width:560px}h2{font-size:25px;line-height:1.2;margin-bottom:6px}
+.bell{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;background:var(--field);border-radius:22px;padding:14px 18px}.bell p{flex:1 1 200px;font-weight:600}#spot,#tell{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}#spot p,#tell p{margin-bottom:10px}#spot .by{font-size:15px;margin:10px 0 0}#spot a{color:inherit}#spot .row{margin-top:0}dialog{max-height:calc(100dvh - 24px);overflow-y:auto}section+section{margin-top:52px}.st{color:var(--act)}.seal{max-width:560px}h2{font-size:25px;line-height:1.2;margin-bottom:6px}
 .li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line);flex-wrap:wrap}
 .li>div{flex:1 1 230px}.li b{display:block;font-size:18px}.li span{color:var(--soft)}
-.back{background:none;padding:0;color:var(--soft);margin-bottom:10px}
+.back{display:inline-flex;align-items:center;gap:9px;background:var(--field);color:var(--act);font-weight:700;padding:8px 20px 8px 14px;margin-bottom:20px}.back svg{width:22px;flex:none}.cm{display:block;font-weight:600;margin:4px 0 8px}#cm{min-height:84px}.say{background:light-dark(#fff0c9,#4b2340);border-radius:4px 18px 18px 18px;padding:10px 14px;margin:8px 0 0;overflow-wrap:anywhere;white-space:pre-line}.say+.opts{margin-top:16px}.q+.say{margin-top:0}.say b{display:block;font-size:15px;color:var(--act)}h3.cm{font-weight:400}.sos{margin:26px 0 22px}.sos .by{margin:8px 0 0}.sos .by{font-size:15px}
 .opts{display:grid;gap:10px;margin:0 0 18px}.opts.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .opts button{border-radius:18px;padding:14px 18px;justify-content:flex-start;text-align:left;min-height:58px;font-size:17px;line-height:1.25}
 .opts.pair button{min-height:130px;justify-content:center;text-align:center;font-family:"Young Serif",serif;font-weight:400;font-size:clamp(18px,4vw,23px)}
@@ -108,7 +109,7 @@ details{margin-top:20px}summary{cursor:pointer;font-weight:600;padding:10px 0;mi
 .hive{position:relative;width:min(100%,290px);aspect-ratio:1;margin:10px auto}.hive button{position:absolute;width:31%;height:31%;padding:0;transform:translate(-50%,-50%);border-radius:50%;font-size:28px;font-weight:700;text-transform:uppercase}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,158px),1fr));gap:10px;margin-top:12px}.themes button.l0{background:#fff2b8}.themes button.l1{background:#ffb8a0}.themes button.l2{background:#f0708c}.themes button.l3{background:#7a1f4d}.themes button{border-radius:22px;padding:16px;min-height:148px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;color:#3a0a26}.themes .l3{color:#ffe9e6}.themes svg{width:34px;margin-bottom:auto}.themes b{font:400 20px/1.15 "Young Serif",serif}.themes span{font-size:15px;font-weight:500}
 .gs{color:var(--act)}.opts.guess button{border:2px solid var(--act)}.res em{font-style:normal}.res .sub{margin-top:8px}
-.wa{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--act);font-weight:600;font-size:15px;text-decoration:none}.wa svg{width:19px}.wa:hover{text-decoration:underline}.qa .wa{justify-self:end}
+.wa{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--act);font-weight:600;font-size:15px;text-decoration:none}.wa svg{width:19px}.wa:hover{text-decoration:underline}.qa .wa{justify-self:end}.sos .wa{font-size:inherit;border:2px solid;border-radius:23px;padding:6px 20px 6px 14px;gap:9px}.sos .wa svg{width:22px}
 .deep{margin:2px 0 6px}#digf{display:flex;gap:10px}#digf button{flex:none;padding-inline:28px}.an.pend{margin:0;padding-block:16px}
 .ground{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:26px;border-radius:22px;overflow:hidden;padding:0 10px 30px;background:linear-gradient(var(--sky2) 34px,#d9825f 34px 88px,#b85f55 88px 148px,#8a3b4c 148px 212px,#5f1f41 212px 276px,#3a0a26 276px)}
 .ground+.res{margin-top:22px}.ground>div>span{display:grid;place-items:center;height:34px;font-weight:700;font-size:15px;color:var(--head)}.ground .now>span{color:var(--act);font-size:20px}
@@ -124,6 +125,6 @@ dialog label{display:block;font-weight:600;margin-top:14px}
 </style>
 <main class="in" id="main" aria-live="off"></main>
 <div id="toast" role="status" hidden></div>
-<dialog id="dlg"><form method="dialog"><h2>Settings</h2><label for="n0">First person</label><input type="text" id="n0" maxlength="20" autocomplete="off"><label for="n1">Second person</label><input type="text" id="n1" maxlength="20" autocomplete="off"><div id="tell" hidden><p></p><button type="button" id="push"></button></div><div class="row"><button class="go" value="ok">Save</button><button value="no" formnovalidate>Cancel</button></div></form></dialog>
-<script src="bank.js"></script><script src="api.js"></script><script src="games.js"></script><script src="app.js"></script>
+<dialog id="dlg"><form method="dialog"><h2>Settings</h2><label for="n0">First person</label><input type="text" id="n0" maxlength="20" autocomplete="off"><label for="n1">Second person</label><input type="text" id="n1" maxlength="20" autocomplete="off"><div id="spot"><p></p><div class="row"><button type="button" id="spoton"></button><button type="button" id="spotoff">Stop</button></div><p class="by">Weather by <a href="https://open-meteo.com/">Open-Meteo.com</a></p></div><div id="tell" hidden><p></p><button type="button" id="push"></button></div><div class="row"><button class="go" value="ok">Save</button><button value="no" formnovalidate>Cancel</button></div></form></dialog>
+<script src="bank.js"></script><script src="api.js"></script><script src="games.js"></script><script src="scenes.js"></script><script src="app.js"></script>
 </body></html>

@@ -29,6 +29,13 @@ Ouvre ensuite Meanwhile depuis l'écran d'accueil et touche **Turn on notificati
 - Ne place pas l'adresse derrière un portail de connexion, sinon il faudra y créer un compte pour chaque personne.
 - Les notifications disent qui a joué, jamais les réponses.
 
+## Heure et météo
+
+- L'heure de chacun vient du fuseau de son téléphone, mis à jour quand il ouvre l'appli.
+- La météo est facultative : dans l'appli, ouvre les réglages (à droite du menu) et touche **Use my position**. **Stop** efface la position.
+- La position est arrondie à une dizaine de kilomètres avant de quitter le téléphone. Elle est gardée dans l'add-on, et l'autre personne n'en voit que la météo.
+- L'add-on envoie cette position arrondie à [Open-Meteo](https://open-meteo.com/) toutes les 30 minutes au plus, quand l'appli est ouverte. Le service est gratuit pour un usage privé et ne demande pas de clé.
+
 ## Données
 
 - Tout est dans les données de l'add-on : `meanwhile.json` (réponses, scores), `settings.json` (liens, clés) et `photos/`. C'est inclus dans les sauvegardes Home Assistant.

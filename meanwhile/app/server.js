@@ -15,7 +15,7 @@ fs.mkdirSync(PHOTOS,{recursive:true});
 // un fichier illisible arrête le démarrage : mieux vaut ça qu'écraser les réponses
 const read=f=>fs.existsSync(f)?JSON.parse(fs.readFileSync(f,'utf8')):null;
 function write(f,o){const t=f+'.tmp',h=fs.openSync(t,'w',0o600);try{fs.writeFileSync(h,JSON.stringify(o));fs.fsyncSync(h)}finally{fs.closeSync(h)}fs.renameSync(t,f)}
-const conf={url:'',hour:6,links:[secret(),secret()],vapid:Push.newKeys(),subs:[[],[]],...read(CONF)};
+const conf={url:'',hour:6,links:[secret(),secret()],vapid:Push.newKeys(),subs:[[],[]],where:[{},{}],...read(CONF)};
 const saveConf=()=>write(CONF,conf);saveConf();
 // décalage du début de journée par rapport à minuit UTC, dans le fuseau horaire de Home Assistant
 const ZONE=Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -26,7 +26,22 @@ const save=()=>{write(STATE,S);dirty=false};if(dirty)save();
 Core.setWords(fs.readFileSync(path.join(__dirname,'words.txt'),'utf8').split('\n'));
 // tant que personne n'a répondu, le premier jour reste aujourd'hui
 function settle(){if(!Object.keys(S.days).length&&!Object.keys(S.own).length)S.start=Core.dayOf(now(),shift())}
-function view(me){settle();const r=S.rev,v=Core.view(S,me,now(),shift());if(S.rev!==r){save();v.rev=S.rev}return{...v,now:now()}}
+function view(me){settle();const r=S.rev,v=Core.view(S,me,now(),shift());if(S.rev!==r){save();v.rev=S.rev}
+ v.where=conf.where.map((p,i)=>place(p,i,i===me));v.tag=v.rev+'.'+v.today.d+'.'+stamp;return{...v,now:now()}}
+
+/* ---------- heure et météo de chacun ---------- */
+// La position reste ici, arrondie à une dizaine de kilomètres. L'autre personne ne reçoit que l'heure et le temps qu'il fait.
+const METEO=env.MW_METEO||'https://api.open-meteo.com/v1/forecast',sky=[null,null];let stamp=0;
+const kind=c=>c<2?'clear':c===2?'clouds':c===3?'overcast':c<50?'fog':c>=95?'storm':(c>=71&&c<78)||c===85||c===86?'snow':'rain';
+const located=p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon);
+async function meteo(i,force){const p=conf.where[i],t=Date.now();if(!located(p))return;const k=p.lat+','+p.lon,s=sky[i]&&sky[i].k===k?sky[i]:(sky[i]={k,ok:0,next:0,w:null});
+ if(!force&&t<s.next)return;s.next=t+3e5; // après un échec, nouvel essai cinq minutes plus tard
+ try{const r=await fetch(`${METEO}?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,weather_code&daily=sunrise,sunset&forecast_days=1&timezone=auto&timeformat=unixtime`,{signal:AbortSignal.timeout(8e3)});
+  if(!r.ok)throw new Error('code '+r.status);const o=await r.json(),T=o.current.temperature_2m,c=o.current.weather_code;if(!Number.isFinite(T)||!Number.isInteger(c))throw new Error('réponse inattendue');
+  const w={t:Math.round(T),c:kind(c),rise:o.daily.sunrise[0]*1e3||null,set:o.daily.sunset[0]*1e3||null};if(sky[i]!==s)return;
+  if(JSON.stringify(w)!==JSON.stringify(s.w))stamp++;s.w=w;s.ok=t;s.next=t+18e5}catch(e){log('Météo indisponible :',e.message);if(s.w&&t-s.ok>108e5){s.w=null;stamp++}}}
+function place(p,i,own){if(located(p))meteo(i);const s=sky[i],o={tz:p.tz||null,on:located(p),w:located(p)&&s&&s.k===p.lat+','+p.lon?s.w:null};if(located(p))o.south=p.lat<0;if(own&&p.at)o.at=p.at;return o}
+const zone=z=>{try{return typeof z==='string'&&z.length<60&&new Intl.DateTimeFormat('en',{timeZone:z}).resolvedOptions().timeZone?z:null}catch{return null}};
 
 /* ---------- photos ---------- */
 const PIC=/^p\/([a-f0-9]{32})\.jpg$/,waiting=new Map(); // photos reçues, pas encore scellées
@@ -67,7 +82,7 @@ const cookie=q=>((q.headers.cookie||'').match(/(?:^|;\s*)mw=([\w-]+)/)||[])[1];
 const door=`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Private</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;background:#5a1238;color:#ffe9e6;font:18px/1.5 system-ui,sans-serif;text-align:center}h1{font-size:28px;margin:0 0 8px}p{margin:0;max-width:34ch}</style></head><body><h1>This place is private</h1><p>Open it with your personal link. If your link has stopped working, ask for a new one.</p></body></html>`;
 
 /* ---------- l'appli (port 8100) ---------- */
-const PUBLIC=new Set(['app.js','games.js','api.js','sw.js','figtree.woff2','young-serif.woff2','icon-192.png','icon-512.png','icon-mask.png','icon-apple.png','badge.png']);
+const PUBLIC=new Set(['app.js','games.js','scenes.js','api.js','sw.js','figtree.woff2','young-serif.woff2','clock-bebas.woff2','icon-192.png','icon-512.png','icon-mask.png','icon-apple.png','badge.png']);
 const page=fs.readFileSync(path.join(WWW,'index.html'),'utf8');
 const app=http.createServer(async(q,r)=>{try{
  const u=new URL(q.url,'http://x'),p=u.pathname,get=q.method==='GET'||q.method==='HEAD';
@@ -92,7 +107,7 @@ const app=http.createServer(async(q,r)=>{try{
  m=p.match(/^\/p\/([a-f0-9]{32})\.jpg$/);
  if(m&&get){const o=photoOwner(m[1]);if(!o||(o.i!==me&&!o.open)||!fs.existsSync(file(m[1])))return json(q,r,404,{error:'none'});
   return out(q,r,200,'image/jpeg',fs.readFileSync(file(m[1])),{'cache-control':'private, max-age=31536000, immutable'})}
- if(p==='/api/view'&&get){const v=view(me);return json(q,r,200,u.searchParams.get('rev')===v.rev+'.'+v.today.d?{same:true,now:v.now}:v)}
+ if(p==='/api/view'&&get){const v=view(me);return json(q,r,200,u.searchParams.get('rev')===v.tag?{same:true,now:v.now}:v)}
  // l'en-tête x-mw ne peut pas être envoyé par un autre site
  if(q.method!=='POST'||q.headers['x-mw']!=='1')return json(q,r,404,{error:'none'});
  if(p==='/api/photo'){const b=await body(q,4e6);if(b.length<100||b[0]!==0xff||b[1]!==0xd8||b[2]!==0xff)return json(q,r,400,{user:true,error:'This picture cannot be read.'});
@@ -105,6 +120,11 @@ const app=http.createServer(async(q,r)=>{try{
   try{Core.act(S,me,String(type),v,now(),shift());save()}catch(e){S=JSON.parse(copy);if(e.user)return json(q,r,422,{user:true,code:e.code,error:e.message});throw e}
   ids.forEach(i=>waiting.delete(i));json(q,r,200,view(me));
   Promise.resolve(news(me,type,v||{},before,Core.view(S,you,now(),shift()))).catch(e=>log('Notification en erreur :',e.message));return}
+ // le fuseau suit le téléphone ; la position n'est enregistrée que si la personne la donne, et effacée quand elle le demande
+ if(p==='/api/place'){const v=await parse(q),w={...conf.where[me]};if(v.tz!==undefined){const z=zone(v.tz);if(!z)return json(q,r,400,{error:'zone'});w.tz=z}
+  if(v.at===null){delete w.lat;delete w.lon;delete w.at;sky[me]=null}
+  else if(v.at){const a=Number(v.at.lat),b=Number(v.at.lon);if(!(Math.abs(a)<=90&&Math.abs(b)<=180))return json(q,r,400,{error:'position'});w.lat=Math.round(a*10)/10;w.lon=Math.round(b*10)/10;w.at=Date.now()}
+  conf.where[me]=w;stamp++;saveConf();if(v.at)await meteo(me,true);return json(q,r,200,view(me))}
  if(p==='/api/push'){const v=await parse(q);if(v.key)return json(q,r,200,{key:conf.vapid.pub});
   if(v.off){conf.subs=conf.subs.map(l=>l.filter(s=>s.endpoint!==v.off));saveConf();return json(q,r,200,{})}
   if(!Push.valid(v.sub||{},TEST))return json(q,r,400,{error:'subscription'});
@@ -126,7 +146,7 @@ const admin=http.createServer(async(q,r)=>{try{
    const h=Number(v.hour);if(!Number.isInteger(h)||h<0||h>23)return send(400,'application/json',JSON.stringify({error:'Heure invalide.'}));
    try{if(v.names.join()!==S.names.join()){Core.act(S,0,'names',{names:v.names},now(),shift());save()}}catch{return send(400,'application/json',JSON.stringify({error:'Il faut les deux prénoms.'}))}
    conf.url=url;conf.hour=h;saveConf();return info()}
-  if(p==='/link'&&[0,1].includes(v.i)){conf.links[v.i]=secret();conf.subs[v.i]=[];saveConf();log('Nouveau lien pour',S.names[v.i]);return info()}
+  if(p==='/link'&&[0,1].includes(v.i)){conf.links[v.i]=secret();conf.subs[v.i]=[];conf.where[v.i]={};sky[v.i]=null;stamp++;saveConf();log('Nouveau lien pour',S.names[v.i]);return info()}
   if(p==='/test'&&[0,1].includes(v.i))return send(200,'application/json',JSON.stringify({sent:await notify(v.i,'This is a test. It works!','today','test')}))}
  send(404,'text/plain','')}catch(e){log('Réglages en erreur :',e.message);if(!r.headersSent){r.writeHead(e.status||500);r.end()}}});
 
