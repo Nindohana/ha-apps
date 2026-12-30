@@ -1,6 +1,6 @@
 name: "Zugzug"
 description: "Tâches ménagères et d'entretien, chacune avec son rythme et son heure de rappel"
-version: "1.1.0"
+version: "1.1.1"
 slug: "zugzug"
 url: "https://github.com/Nindohana/ha-apps"
 arch:
@@ -13,5 +13,5 @@ homeassistant: "2024.10.0"
 homeassistant_api: true
 ingress: true
 ingress_port: 8099
-panel_icon: "mdi:broom"
+panel_icon: "mdi:alpha-z-box"
 panel_title: "Zugzug"
