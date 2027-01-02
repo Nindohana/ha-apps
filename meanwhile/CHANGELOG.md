@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.1
+
+- Widget plus simple : les deux ciels prennent toute la place. Sous l'heure de chacun, une icône pour ce qu'il reste à faire (questions, photo), ou « All done ».
+- Le script sait afficher plusieurs widgets : les prochains arriveront avec une mise à jour de Meanwhile, sans le recopier. S'il a été copié avec la 1.3.0, il faut le copier une dernière fois ; le widget le demande lui-même.
+
 ## 1.3.0
 
 - Widget pour iPhone, avec l'appli gratuite Scriptable : vos deux ciels, ce que chacun a fait aujourd'hui et le nombre de jours d'affilée. Le script se copie dans Settings, sur l'iPhone.

@@ -102,7 +102,9 @@ const app=http.createServer(async(q,r)=>{try{
  if(get&&f==='bank.js')return out(q,r,200,TYPES['.js'],'const Bank='+JSON.stringify({themes:Bank.themes}),{'cache-control':'no-cache'});
  // le widget pour iPhone : des décors sans rien de personnel, et un accès en lecture seule, avec sa propre clé
  if(get&&(m=p.match(/^\/w\/([ab]-[a-z]+-[01]{2}\.png)$/))){const b=Widget.pic(m[1]);return b?out(q,r,200,'image/png',b,{'cache-control':'public, max-age=86400'}):json(q,r,404,{error:'none'})}
- if(get&&(m=p.match(/^\/w\/([a-f0-9]{40})\.json$/))){const i=conf.links.findIndex(l=>same(Widget.key(l),m[1]));if(i<0)return json(q,r,404,{error:'link'});await Promise.all([meteo(0),meteo(1)]);return json(q,r,200,Widget.picture(view(i),now()))}
+ if(get&&(m=p.match(/^\/w\/([a-f0-9]{40})\.json$/))){const i=conf.links.findIndex(l=>same(Widget.key(l),m[1]));const g=k=>(u.searchParams.get(k)||'').replace(/[^a-z0-9-]/gi,'').slice(0,20);
+  // un script copié avant la 1.3.1 ne sait pas dessiner ceci : il affiche alors qu'il faut le copier à nouveau
+  if(i<0||g('v')!=='2')return json(q,r,404,{error:'link'});await Promise.all([meteo(0),meteo(1)]);return json(q,r,200,Widget.picture(view(i),now(),g('name'),g('size')))}
  const t=cookie(q),me=whoIs(t);
  if(me<0)return p.startsWith('/api/')?json(q,r,401,{error:'link'}):out(q,r,p==='/'?401:404,TYPES['.html'],door);
  if(get&&p==='/')return out(q,r,200,TYPES['.html'],page);
