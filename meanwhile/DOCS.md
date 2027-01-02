@@ -54,7 +54,7 @@ Ouvre ensuite Meanwhile depuis l'écran d'accueil et touche **Turn on notificati
 
 Une appli web ne peut pas avoir de widget : celui-ci passe par [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), une appli gratuite. Sur l'iPhone, dans Meanwhile, ouvre **Settings** et touche **Copy the script**, puis colle-le dans un nouveau script de Scriptable. Ajoute ensuite un widget Scriptable de taille moyenne à l'écran d'accueil et choisis ce script.
 
-- L'heure et la météo de chacun, puis ce qu'il lui reste à faire aujourd'hui : une bulle pour les questions, un appareil photo pour la photo, ou « All done ». En bas, le nombre de jours d'affilée, et le mot laissé par l'autre.
+- L'heure et la météo de chacun, puis ce qu'il lui reste à faire aujourd'hui : une bulle pour les questions, un appareil photo pour la photo, ou « All done ». En bas, le nombre de jours d'affilée, et les mots que vous vous êtes laissés.
 - Dans **Edit Widget**, laisse **Parameter** vide. Cette case servira à choisir entre plusieurs widgets quand il y en aura d'autres.
 - iOS décide quand le widget se met à jour : il peut avoir du retard, les heures affichées aussi.
-- Le script contient une clé qui montre seulement les prénoms, les heures, la météo, ce qui est fait et le mot que l'autre a laissé. Un nouveau lien personnel la rend inutilisable : il faut alors copier le script à nouveau.
+- Le script contient une clé qui montre seulement les prénoms, les heures, la météo, ce qui est fait et les mots que vous vous êtes laissés. Un nouveau lien personnel la rend inutilisable : il faut alors copier le script à nouveau.

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.4.1
+
+- Écran principal : la pastille des jours d'affilée est toujours centrée, sans crayon.
+- Les mots sont visibles par vous deux, sur l'écran principal et le widget, avec la première lettre du prénom de celui qui écrit.
+
 ## 1.4.0
 
 - Un mot pour l'autre : touche la pastille des jours d'affilée, sur l'écran principal, et écris jusqu'à 80 caractères. Le mot s'affiche en bas de son écran principal et de son widget, jusqu'à ce que tu le changes ou le retires. L'autre reçoit une notification.

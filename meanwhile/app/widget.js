@@ -14,6 +14,8 @@ function moment(p,t){const w=p.w,m=6e4,near=x=>x+Math.round((t-x)/864e5)*864e5;
  const h=p.tz&&hours(p.tz,t),x=h?h[0]+h[1]/60:12;return x<5?'night':x<6.5?'dawn':x<17.5?'day':x<19?'dusk':'night'}
 // largeur d'un texte, estimée d'après une police proche de celle de l'iPhone : elle place l'icône à gauche d'un texte calé à droite
 const wide=(t,size,bold)=>{const W=LOOK.widths[bold?'bold':'semibold'];let n=0;for(const{segment:g}of new Intl.Segmenter('en').segment(t)){const c=g.charCodeAt(0);n+=c>31&&c<127&&g.length===1?(W.charCodeAt(c-32)-40)*.02:g.length>1||c>0x2000?1.25:.62}return n*size};
+// nombre de lignes et largeur d'un texte une fois replié, avec un peu de marge
+const fold=(t,size,room)=>{let n=1,x=0,w=0;for(const k of t.split(' ')){const a=wide(k,size)*1.05,g=wide(' ',size);if(x&&x+g+a>room){n++;x=0}x+=(x?g:0)+a;while(x>room){n++;x-=room;w=room}w=Math.max(w,x)}return{n,w}};
 const HEX={ink:'#3a0a26',rose:'#ffe9e6'},WORD={clear:'Clear',clouds:'Clouds',overcast:'Overcast',fog:'Fog',rain:'Rain',snow:'Snow',storm:'Storm'};
 // v : ce que la personne voit déjà dans l'appli. On n'en garde que les prénoms, les heures, la météo, ce qui est fait, le nombre de jours et le mot laissé par l'autre
 function sky(v,t){const draw=[],add=(text,x,y,w,size,color,align,bold,h)=>draw.push({text,x,y,w,h:h||Math.round(size*1.4),size,color,align,bold});
@@ -27,11 +29,14 @@ function sky(v,t){const draw=[],add=(text,x,y,w,size,color,align,bold,h)=>draw.p
   add(name,x,25,380,wide(name,36)>330?28:36,HEX[c],a,false);if(h)add(h[0]+':'+h[1],x,61,380,74,HEX[c],a,true);
   if(p.w)line([p.w.c==='clear'&&m==='night'?'moon':p.w.c],`${p.w.t}° ${WORD[p.w.c]||''}`,33,false);
   line(left,left.length?'To do':'All done',34,!!left.length)});
- // en bas, le nombre de jours, et à sa droite le mot laissé par l'autre
- const n=v.streak+(v.streak===1?' day':' days'),note=(v.note&&v.note.theirs)||'',red=(x,y)=>{draw.push({fill:'#c9104c',round:27,x,y,w:152,h:54});const s=v.streak>99?28:32;add(n,x,Math.round(y+27-s*.6),152,s,'#ffffff','center',true)};
- if(!note)red(428,392);
- else{const room=715,one=wide(note,32)*1.05,size=one<=room?32:one<=room*1.8?30:one<=room*2.1?26:22,two=one>room,w=two?room:one,H=two?Math.round(size*2.4)+18:62,W=Math.round(w+152+42),x=Math.round(507-W/2),y=454-H;
-  draw.push({fill:'#fff6ef',round:31,x,y,w:W,h:H});red(x+4,Math.round(y+H/2-27));add(note,x+172,Math.round(y+H/2-size*(two?1.2:.6)),Math.round(w+18),size,HEX.ink,'left',false,Math.round(size*(two?2.5:1.3)))}
+ // en bas, le nombre de jours, et à sa droite les mots que chacun a laissés, avec la première lettre du prénom
+ const n=v.streak+(v.streak===1?' day':' days'),red=(x,y)=>{draw.push({fill:'#c9104c',round:27,x,y,w:152,h:54});const s=v.streak>99?28:32;add(n,x,Math.round(y+27-s*.6),152,s,'#ffffff','center',true)};
+ const I=v.names.map(s=>[...s][0].toUpperCase()),W=I[0]===I[1]?v.names:I,note=v.note||{},N=[0,1].map(i=>[W[i],i===v.me?note.mine:note.theirs]).filter(x=>x[1]).map(x=>x.join(': '));
+ if(!N.length)red(431,392);
+ else{const room=715;let size,F;for(size of N.length>1?[28,26,24,22,20]:[32,30,28,26,24,22,20]){F=N.map(s=>fold(s,size,room));if(F.every(f=>f.n<3))break}
+  const tall=f=>Math.round(f.n*size*1.2),inside=F.reduce((h,f)=>h+tall(f),6*(F.length-1)),w=Math.max(...F.map(f=>f.w)),H=Math.max(62,inside+20),e=H>70?8:0,L=Math.round(w+194+e),x=Math.round(507-L/2),y=454-H;
+  draw.push({fill:'#fff6ef',round:31,x,y,w:L,h:H});red(x+4+e,Math.round(y+H/2-27));let at=Math.round(y+(H-inside)/2);
+  F.forEach((f,i)=>{add(N[i],x+172+e,at,Math.round(w+18),size,HEX.ink,'left',false,tall(f)+Math.round(size*.15));at+=tall(f)+6})}
  return{w:1014,h:474,draw,every:5}}
 // un widget = un nom (case « Parameter » de Scriptable) et les tailles prévues. En ajouter un ici suffit : le script du téléphone ne change pas
 const ALL={sky:{medium:sky}};

@@ -214,7 +214,7 @@ const acts={
   if(v.end){if(!l.w.length)err('Find at least one word first.');l.end=true;return}
   if(w.length<4)err('Four letters or more.');if([...w].some(c=>!L.l.includes(c)))err('Only the seven letters.');if(!w.includes(L.l[0]))err(`Every word needs the ${L.l[0].toUpperCase()}.`);
   if(l.w.includes(w))err('Already found.');if(!L.words.includes(w)&&!L.bonus.includes(w))err('That word is not in the list.');l.w.push(w)}),
- // a few words for the other person, on their first screen and their widget, until changed or removed
+ // a few words on the first screen and the widget of both, until changed or removed
  note(S,me,v,now){const t=text([...String(v.text??'').replace(/\s+/g,' ').trim()].slice(0,NOTE).join(''),200);(S.notes||(S.notes=[null,null]))[me]=t?{t:now,text:t}:null},
  names(S,me,v){const n=[text(v.names&&v.names[0],20),text(v.names&&v.names[1],20)];if(!n[0]||!n[1])err('Both names are needed.');S.names=n}
 };

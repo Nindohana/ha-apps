@@ -1,6 +1,6 @@
 name: "Meanwhile"
 description: "Une appli privée pour deux : cinq questions et une photo par jour, quiz et jeux"
-version: "1.4.0"
+version: "1.4.1"
 slug: "meanwhile"
 url: "https://github.com/Nindohana/ha-apps"
 arch:

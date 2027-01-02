@@ -25,11 +25,12 @@ function moment(p){const now=clock(),near=t=>t+Math.round((now-t)/864e5)*864e5,m
  const month=new Date(now).getMonth(),north=p.south==null?!/^(Pacific\/(Noumea|Auckland|Fiji|Tahiti)|Australia|Antarctica|Indian|Africa\/(Johannesburg|Maputo|Harare)|America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Lima))/.test(p.tz||''):!p.south;
  return{m:s,wx:w?w.c:'',summer:(month>3&&month<10)===north}}
 const QUEST='<path d="M12 3.2c5.300 0 9.400 3.400 9.400 7.900s-4.100 7.900-9.400 7.900c-1 0-2-.1-2.900-.4L4.600 21.200l.9-4.400C3.700 15.400 2.600 13.400 2.600 11.100c0-4.500 4.100-7.900 9.400-7.900z"/><path d="M9.700 9.200c.1-1.300 1.100-2.100 2.400-2.100 1.400 0 2.400.9 2.400 2.100 0 1.700-2.300 1.800-2.300 3.400"/><circle cx="12.200" cy="15.200" r=".6" fill="currentColor"/>',CAM='<path d="M4.600 7.200h3.100l1.500-2.400h5.600l1.500 2.400h3.100c1.100 0 2 .9 2 2v8.600c0 1.100-.9 2-2 2H4.600c-1.100 0-2-.9-2-2V9.200c0-1.100.9-2 2-2z"/><circle cx="12" cy="13.200" r="3.300"/>';
-const PEN='<path d="M4 20l1-4.500L16 4.500l3.500 3.500-11 11z"/>';
 const ico=(d,t)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${t?`role="img" aria-label="${t}"`:'aria-hidden="true"'}>${d}</svg>`;
 // what is left to do today, the same way as on the widget
 function todo(i){const T=V.today,l=[['five',QUEST,'Questions'],['photo',CAM,'Photo']].filter(([k])=>!(i===V.me?T[k].mine:T[k].theirsIn));
  return l.length?l.map(([,d,t])=>ico(d,t)).join('')+'To do':'All done'}
+// both notes, each after the first letter of the name, or the whole name when the letters are the same
+function notesOf(){const I=V.names.map(n=>[...n][0].toUpperCase()),W=I[0]===I[1]?V.names:I;return[0,1].map(i=>[W[i],i===V.me?V.note.mine:V.note.theirs]).filter(x=>x[1])}
 let drawn='';
 function home(){
  if(!V)return;const P=V.where||[{},{}],S=P.map(moment),key=api.scene?api.scene(V.today.d):Scenes.key(V.today.d);
@@ -38,10 +39,9 @@ function home(){
  const look=JSON.stringify([key,S,w,H]);if(look!==drawn||!h.firstElementChild){drawn=look;h.innerHTML=`<svg height="${H}" viewBox="${(195-uw/2).toFixed(1)} ${big?0:Math.min(Scenes.MINI[key],372-uh).toFixed(1)} ${uw.toFixed(1)} ${uh}" preserveAspectRatio="xMidYMid slice" ${big?`role="img" aria-label="${esc(Scenes.NAME[key])}"`:'aria-hidden="true"'}>${Scenes.draw(key,S)}</svg>${big?'<div class="who"></div><div class="who r"></div><button id="streak" data-do="leaveNote"></button>':''}`}
  h.querySelectorAll('.who').forEach((e,i)=>{const p=P[i],w=p.w;e.style.color=Scenes.dark(key,S[i])?'#3a0a26':'#ffe9e6';
   e.innerHTML=`<b>${esc(V.names[i])}</b><time>${p.tz?esc(local(p.tz,{hour:'2-digit',minute:'2-digit'}).replace(/^0/,'')):''}</time>${w?`<span class="wx">${ico(w.c==='clear'&&S[i].m==='night'?moonIcon:WX[w.c][1])}${Math.round(w.t)}° ${WX[w.c][0]}</span>`:''}<span class="wx">${todo(i)}</span>`});
- // the streak, on the line between the two places, and the note the other person left. Tap it to write yours
- const b=$('#streak');if(!b)return;const n=V.note.theirs,t=`<b>${plural(V.streak,'day')}${ico(PEN)}</b>${n?`<span>${esc(n)}</span>`:''}`,k=H/uh;
- if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t;b.setAttribute('aria-label',`${plural(V.streak,'day')} in a row. ${n?`${you()} says: ${n}. `:''}Write a note for ${you()}`)}
- b.style.left=n?'':`calc(50% + ${Math.round((37-74*(372-36/k)/372)*k)}px)`}
+ // the streak, always in the middle, and the notes you left each other. Tap it to write yours
+ const b=$('#streak');if(!b)return;const N=notesOf(),d=plural(V.streak,'day'),t=`<b>${d}</b>${N.length?`<span>${N.map(([w,x])=>`<i><strong>${esc(w)}:</strong> ${esc(x)}</i>`).join('')}</span>`:''}`;
+ if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t;b.setAttribute('aria-label',`${d} in a row. ${N.map(([w,x])=>`${w}: ${x}. `).join('')}Write a note for ${you()}`)}}
 setInterval(home,15e3);
 const wide=new ResizeObserver(()=>home());wide.observe($('#home'));
 
@@ -204,7 +204,7 @@ $('#widcopy').onclick=async()=>{const t=$('#widtext');try{await navigator.clipbo
 $('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#widcopy').textContent='Copy the script';widBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
 // a note for the other person: one at a time, kept until it is changed or removed
 const count=()=>{$('#notec').textContent=`${80-[...$('#note').value].length} characters left`};
-function noteBox(){$('#noteh').textContent=`A note for ${you()}`;$('#notep').textContent=`${you()} sees it on the first screen and on the widget, until you change it.`;$('#note').value=V.note.mine;$('#noteoff').hidden=!V.note.mine;count();$('#notes').showModal()}
+function noteBox(){$('#noteh').textContent=`A note for ${you()}`;$('#notep').textContent=`You both see it on this page and on the widget, until you change it.`;$('#note').value=V.note.mine;$('#noteoff').hidden=!V.note.mine;count();$('#notes').showModal()}
 $('#note').oninput=count;$('#note').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#notego').click()}};
 $('#notes').addEventListener('close',async()=>{const r=$('#notes').returnValue,t=r==='off'?'':$('#note').value.trim();$('#notes').returnValue='';if(r!=='ok'&&r!=='off'||t===V.note.mine)return;
  if(await act('note',{text:t},t?`Note left for ${you()}`:'Note removed'))render();else if(t){$('#note').value=t;$('#notes').showModal()}});
