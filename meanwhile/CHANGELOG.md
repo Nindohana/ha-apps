@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 1.4.0
+
+- Un mot pour l'autre : touche la pastille des jours d'affilée, sur l'écran principal, et écris jusqu'à 80 caractères. Le mot s'affiche en bas de son écran principal et de son widget, jusqu'à ce que tu le changes ou le retires. L'autre reçoit une notification.
+- Écran principal : ce qu'il reste à faire est montré comme sur le widget, et la pastille des jours d'affilée est sur l'image. La ligne « New day in… » disparaît du menu Today.
+- Widget : la météo de chacun, avec le même ciel que dans l'appli (nuages, pluie, neige…). Le script n'a pas à être recopié depuis la 1.3.1.
+
 ## 1.3.1
 
 - Widget plus simple : les deux ciels prennent toute la place. Sous l'heure de chacun, une icône pour ce qu'il reste à faire (questions, photo), ou « All done ».

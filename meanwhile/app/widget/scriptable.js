@@ -1,6 +1,6 @@
 // Variables used by Scriptable.
 // icon-color: deep-purple; icon-glyph: heart;
-// Meanwhile, the widgets. Keep this script to yourself: the key below shows who has played today.
+// Meanwhile, the widgets. Keep this script to yourself: the key below opens what your widgets show.
 const BASE = '__BASE__', KEY = '__KEY__';
 
 // Meanwhile describes the picture and this script only draws it, so new widgets do not need a new script.

@@ -63,6 +63,7 @@ function news(me,type,v,a,b){const n=S.names[me],you=1-me;
  if(type==='five'||type==='photo'){const what=type==='five'?'the five questions':'a photo',mine=(v.d===b.today.d?b.today:b.journal.find(x=>x.d===v.d)||{})[type]||{};
   return notify(you,mine.open?`${n} sent ${what} too. Both sides are open.`:type==='five'?`${n} has answered the five questions. Your turn.`:`${n} has sent today's photo. Your turn.`,v.d===b.today.d?'today':'journal',type)}
  if(type==='heart'){const p=S.days[v.d],h=p[v.k==='p'?'photo':'five'][you].h;if(h.includes(v.k))return notify(you,v.k==='p'?`${n} loved your photo.`:`${n} loved your answer.`,v.d===b.today.d?'today':'journal','heart');return}
+ if(type==='note'){const t=b.note.theirs;if(t&&t!==a.note.theirs)return notify(you,`${n} left you a note.`,'today','note');return}
  if(type==='quiz'){const p=Core.packs[v.id];return notify(you,b.quiz[v.id].open?`${n} has played “${p.title}” too. See how you match.`:`${n} played the quiz “${p.title}”. Your turn.`,'quizzes','quiz-'+v.id)}
  if(type==='draw'){const s=b.play.draw.step;return notify(you,v.k==='start'?(s?`${n} has started a drawing for you to finish.`:`${n} has started a drawing. Start yours to see it.`):s===2?'Both drawings are finished. Come and see them.':`${n} has finished your drawing. Finish the other one to see it.`,'games','game-draw')}
  if(type==='half'){const x=a.play.half,y=b.play.half;if(y.done)return notify(you,`Solved together: “${y.world}”.`,'games','game-half');if(y.turn&&!x.turn)return notify(you,`${n} has moved Two halves forward. Your clues can help now.`,'games','game-half');return}
@@ -101,7 +102,7 @@ const app=http.createServer(async(q,r)=>{try{
   if(q.headers['if-none-match']===tag){r.writeHead(304,{...HEAD,...c});return r.end()}return out(q,r,200,TYPES[path.extname(f)],b,c)}
  if(get&&f==='bank.js')return out(q,r,200,TYPES['.js'],'const Bank='+JSON.stringify({themes:Bank.themes}),{'cache-control':'no-cache'});
  // le widget pour iPhone : des décors sans rien de personnel, et un accès en lecture seule, avec sa propre clé
- if(get&&(m=p.match(/^\/w\/([ab]-[a-z]+-[01]{2}\.png)$/))){const b=Widget.pic(m[1]);return b?out(q,r,200,'image/png',b,{'cache-control':'public, max-age=86400'}):json(q,r,404,{error:'none'})}
+ if(get&&(m=p.match(/^\/w\/([a-z-]{3,30}\.png)$/))){const b=Widget.pic(m[1]);return b?out(q,r,200,'image/png',b,{'cache-control':'public, max-age=86400'}):json(q,r,404,{error:'none'})}
  if(get&&(m=p.match(/^\/w\/([a-f0-9]{40})\.json$/))){const i=conf.links.findIndex(l=>same(Widget.key(l),m[1]));const g=k=>(u.searchParams.get(k)||'').replace(/[^a-z0-9-]/gi,'').slice(0,20);
   // un script copié avant la 1.3.1 ne sait pas dessiner ceci : il affiche alors qu'il faut le copier à nouveau
   if(i<0||g('v')!=='2')return json(q,r,404,{error:'link'});await Promise.all([meteo(0),meteo(1)]);return json(q,r,200,Widget.picture(view(i),now(),g('name'),g('size')))}
@@ -127,7 +128,7 @@ const app=http.createServer(async(q,r)=>{try{
  if(p==='/api/act'){const{type,v}=await parse(q,3e5);let ids=[];
   if(type==='photo'){ids=[v&&v.selfie,v&&v.front].map(x=>(PIC.exec(x)||[])[1]);
    if(ids[0]===ids[1]||ids.some(i=>!i||!waiting.has(i)||waiting.get(i).me!==me))return json(q,r,409,{user:true,error:'The photo was not saved. Try again.'})}
-  settle();const you=1-me,before=GAME[type]?Core.view(S,you,now(),shift()):null,copy=JSON.stringify(S);
+  settle();const you=1-me,before=GAME[type]||type==='note'?Core.view(S,you,now(),shift()):null,copy=JSON.stringify(S);
   try{Core.act(S,me,String(type),v,now(),shift());save()}catch(e){S=JSON.parse(copy);if(e.user)return json(q,r,422,{user:true,code:e.code,error:e.message});throw e}
   ids.forEach(i=>waiting.delete(i));json(q,r,200,view(me));
   Promise.resolve(news(me,type,v||{},before,Core.view(S,you,now(),shift()))).catch(e=>log('Notification en erreur :',e.message));return}

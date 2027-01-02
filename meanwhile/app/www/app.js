@@ -24,16 +24,24 @@ function moment(p){const now=clock(),near=t=>t+Math.round((now-t)/864e5)*864e5,m
  else{const [h,i]=(local(p.tz,{hour:'2-digit',minute:'2-digit'})||'12:00').split(':'),x=+h+i/60;s=x<5?'night':x<6.5?'dawn':x<17.5?'day':x<19?'dusk':'night'}
  const month=new Date(now).getMonth(),north=p.south==null?!/^(Pacific\/(Noumea|Auckland|Fiji|Tahiti)|Australia|Antarctica|Indian|Africa\/(Johannesburg|Maputo|Harare)|America\/(Argentina|Sao_Paulo|Santiago|Montevideo|Lima))/.test(p.tz||''):!p.south;
  return{m:s,wx:w?w.c:'',summer:(month>3&&month<10)===north}}
-function doing(i){const f=V.today.five,p=V.today.photo,own=i===V.me,a=own?!!f.mine:f.theirsIn,b=own?!!p.mine:p.theirsIn;
- return a&&b?'All done':a||b?'Ongoing':'Not yet'}
+const QUEST='<path d="M12 3.2c5.300 0 9.400 3.400 9.400 7.900s-4.100 7.900-9.400 7.900c-1 0-2-.1-2.900-.4L4.600 21.200l.9-4.400C3.700 15.400 2.600 13.400 2.600 11.100c0-4.500 4.100-7.900 9.400-7.900z"/><path d="M9.700 9.200c.1-1.300 1.100-2.100 2.400-2.100 1.400 0 2.400.9 2.400 2.100 0 1.700-2.300 1.800-2.300 3.400"/><circle cx="12.200" cy="15.200" r=".6" fill="currentColor"/>',CAM='<path d="M4.600 7.200h3.100l1.500-2.400h5.600l1.500 2.400h3.100c1.100 0 2 .9 2 2v8.600c0 1.100-.9 2-2 2H4.600c-1.100 0-2-.9-2-2V9.200c0-1.100.9-2 2-2z"/><circle cx="12" cy="13.200" r="3.300"/>';
+const PEN='<path d="M4 20l1-4.500L16 4.500l3.500 3.500-11 11z"/>';
+const ico=(d,t)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${t?`role="img" aria-label="${t}"`:'aria-hidden="true"'}>${d}</svg>`;
+// what is left to do today, the same way as on the widget
+function todo(i){const T=V.today,l=[['five',QUEST,'Questions'],['photo',CAM,'Photo']].filter(([k])=>!(i===V.me?T[k].mine:T[k].theirsIn));
+ return l.length?l.map(([,d,t])=>ico(d,t)).join('')+'To do':'All done'}
 let drawn='';
 function home(){
  if(!V)return;const P=V.where||[{},{}],S=P.map(moment),key=api.scene?api.scene(V.today.d):Scenes.key(V.today.d);
  // the whole picture on Today, a strip of the same one on the other tabs, always across the full width
  const h=$('#home'),big=tab()==='today',w=h.clientWidth||390,H=Math.round(big?(w<=480?w*372/390:Math.max(458,w/2.200)):$('#ttl').hidden?Math.max(w<=480?132:150,w/6):Math.max(232,w/6)),uh=big?372:Math.min(372,Math.max(128,H*390/Math.max(w,480))),uw=w/H*uh;
- const look=JSON.stringify([key,S,w,H]);if(look!==drawn||!h.firstElementChild){drawn=look;h.innerHTML=`<svg height="${H}" viewBox="${(195-uw/2).toFixed(1)} ${big?0:Math.min(Scenes.MINI[key],372-uh).toFixed(1)} ${uw.toFixed(1)} ${uh}" preserveAspectRatio="xMidYMid slice" ${big?`role="img" aria-label="${esc(Scenes.NAME[key])}"`:'aria-hidden="true"'}>${Scenes.draw(key,S)}</svg>${big?'<div class="who"></div><div class="who r"></div>':''}`}
+ const look=JSON.stringify([key,S,w,H]);if(look!==drawn||!h.firstElementChild){drawn=look;h.innerHTML=`<svg height="${H}" viewBox="${(195-uw/2).toFixed(1)} ${big?0:Math.min(Scenes.MINI[key],372-uh).toFixed(1)} ${uw.toFixed(1)} ${uh}" preserveAspectRatio="xMidYMid slice" ${big?`role="img" aria-label="${esc(Scenes.NAME[key])}"`:'aria-hidden="true"'}>${Scenes.draw(key,S)}</svg>${big?'<div class="who"></div><div class="who r"></div><button id="streak" data-do="leaveNote"></button>':''}`}
  h.querySelectorAll('.who').forEach((e,i)=>{const p=P[i],w=p.w;e.style.color=Scenes.dark(key,S[i])?'#3a0a26':'#ffe9e6';
-  e.innerHTML=`<b>${esc(V.names[i])}</b><time>${p.tz?esc(local(p.tz,{hour:'2-digit',minute:'2-digit'}).replace(/^0/,'')):''}</time>${w?`<span class="wx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${w.c==='clear'&&S[i].m==='night'?moonIcon:WX[w.c][1]}</svg>${Math.round(w.t)}° ${WX[w.c][0]}</span>`:''}<span class="st_">${esc(doing(i))}</span>`})}
+  e.innerHTML=`<b>${esc(V.names[i])}</b><time>${p.tz?esc(local(p.tz,{hour:'2-digit',minute:'2-digit'}).replace(/^0/,'')):''}</time>${w?`<span class="wx">${ico(w.c==='clear'&&S[i].m==='night'?moonIcon:WX[w.c][1])}${Math.round(w.t)}° ${WX[w.c][0]}</span>`:''}<span class="wx">${todo(i)}</span>`});
+ // the streak, on the line between the two places, and the note the other person left. Tap it to write yours
+ const b=$('#streak');if(!b)return;const n=V.note.theirs,t=`<b>${plural(V.streak,'day')}${ico(PEN)}</b>${n?`<span>${esc(n)}</span>`:''}`,k=H/uh;
+ if(b.dataset.t!==t){b.dataset.t=t;b.innerHTML=t;b.setAttribute('aria-label',`${plural(V.streak,'day')} in a row. ${n?`${you()} says: ${n}. `:''}Write a note for ${you()}`)}
+ b.style.left=n?'':`calc(50% + ${Math.round((37-74*(372-36/k)/372)*k)}px)`}
 setInterval(home,15e3);
 const wide=new ResizeObserver(()=>home());wide.observe($('#home'));
 
@@ -73,7 +81,7 @@ function photo(v){
 function today(){
  const v=V.today,w=waiting(),n=games.total-games.done('me'),gw=games.waiting();
  const st=api.push?api.push.state():'none',bell=st==='ask'||st==='install'?`<section class="bell"><p>${st==='ask'?`Know when ${esc(you())} has answered.`:TELL.install}</p>${st==='ask'?'<button class="go" data-do="notify">Turn on notifications</button>':''}</section>`:'';
- return `<div class="meta"><span>${V.streak?plural(V.streak,'day')+' in a row':'Start a streak together'}</span><span>New day in ${left()}</span></div>${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
+ return `${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
  <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>${n?plural(n,'game')+' to finish':'All your games are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
  <section><h2 class="st">Ask ${esc(you())} something</h2><p class="by">Your question becomes the fifth one on the next free day. It stays a surprise until then.</p>
  <input type="text" id="own" maxlength="200" aria-label="Your question" placeholder="What have you always wanted to ask?" value="${esc(ls.get(key('own'),''))}">
@@ -170,13 +178,13 @@ const DO={
  pick(b){(packs[G.id].kind==='know'&&G.a.length>G.h.length?G.h:G.a).push(+b.dataset.k);keep();render()},
  comment(b){G.co=+b.dataset.k;keep();render();$('#cm').focus()},
  undo(){(packs[G.id].kind==='know'&&G.a.length===G.h.length?G.h:G.a).pop();keep();render()},
- async send(){const p=packs[G.id];if(await act('quiz',{id:G.id,a:G.a,g:p.kind==='know'?G.h:null,c:p.items.map((x,i)=>G.c&&G.c[i]||'')},quizOf(G.id).theirsIn?'':'Sealed'))go({g:'play',id:G.id,a:[],h:[]})},notify:togglePush,...games.do};
+ async send(){const p=packs[G.id];if(await act('quiz',{id:G.id,a:G.a,g:p.kind==='know'?G.h:null,c:p.items.map((x,i)=>G.c&&G.c[i]||'')},quizOf(G.id).theirsIn?'':'Sealed'))go({g:'play',id:G.id,a:[],h:[]})},notify:togglePush,leaveNote:noteBox,...games.do};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-do]');if(b&&!b.disabled)DO[b.dataset.do](b)});
 document.addEventListener('submit',e=>{if(e.target.id==='digf'){e.preventDefault();DO.dig()}});
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset.d;if(t.id==='own')ls.set(key('own'),t.value);else if(t.id==='cm'){(G.c=G.c||{})[t.dataset.c]=t.value;G.co=+t.dataset.c;keep()}else if(t.tagName==='TEXTAREA'){const a=draft(d);a[t.dataset.i]=t.value;ls.set(key('a'+d),a)}else if(t.classList.contains('cap')){shot(d).text=t.value;ls.set(key('ph'+d),shot(d))}});
 document.addEventListener('change',async e=>{const t=e.target;if(t.type!=='file'||!t.files[0])return;const d=t.dataset.d,s=shot(d);
  try{s[t.dataset.k]=await shrink(t.files[0]);ls.set(key('ph'+d),s);render()}catch{toast('This picture cannot be read. Try a JPEG or PNG.')}});
-document.addEventListener('keydown',e=>{if(!V||e.ctrlKey||e.metaKey||e.altKey||$('#dlg').open||e.target.matches('input,textarea'))return;games.press(e)});
+document.addEventListener('keydown',e=>{if(!V||e.ctrlKey||e.metaKey||e.altKey||$('#dlg').open||$('#notes').open||e.target.matches('input,textarea'))return;games.press(e)});
 // smaller photo, upright, without its location data
 async function shrink(f){const u=URL.createObjectURL(f),i=new Image();try{i.src=u;await i.decode();const m=api.photo||1600,k=Math.min(1,m/Math.max(i.naturalWidth,i.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);let q=.84,o;do o=c.toDataURL('image/jpeg',q);while(o.length*.75>(api.maxBytes||9e5)&&(q-=.1)>.3);return o}finally{URL.revokeObjectURL(u)}}
 // notifications exist only in the real app, where the server can send them
@@ -194,6 +202,12 @@ let code='';
 async function widBox(){const g=api.widget&&api.widget(),b=$('#widcopy');$('#wid').hidden=!g;$('#widtext').hidden=true;if(!g)return;b.disabled=!code;try{code=await g;b.disabled=false}catch{$('#wid').hidden=!code}}
 $('#widcopy').onclick=async()=>{const t=$('#widtext');try{await navigator.clipboard.writeText(code);$('#widcopy').textContent='Copied. Now open Scriptable'}catch{t.hidden=false;t.value=code;t.focus();t.select();$('#widcopy').textContent='Copy the text below'}};
 $('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#widcopy').textContent='Copy the script';widBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
+// a note for the other person: one at a time, kept until it is changed or removed
+const count=()=>{$('#notec').textContent=`${80-[...$('#note').value].length} characters left`};
+function noteBox(){$('#noteh').textContent=`A note for ${you()}`;$('#notep').textContent=`${you()} sees it on the first screen and on the widget, until you change it.`;$('#note').value=V.note.mine;$('#noteoff').hidden=!V.note.mine;count();$('#notes').showModal()}
+$('#note').oninput=count;$('#note').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#notego').click()}};
+$('#notes').addEventListener('close',async()=>{const r=$('#notes').returnValue,t=r==='off'?'':$('#note').value.trim();$('#notes').returnValue='';if(r!=='ok'&&r!=='off'||t===V.note.mine)return;
+ if(await act('note',{text:t},t?`Note left for ${you()}`:'Note removed'))render();else if(t){$('#note').value=t;$('#notes').showModal()}});
 $('#dlg').addEventListener('close',async()=>{if($('#dlg').returnValue==='ok'&&await act('names',{names:[$('#n0').value,$('#n1').value]}))render();$('#dlg').returnValue=''});
 addEventListener('hashchange',()=>{late=null;games.leave();render();if(scrollY>below())scrollTo(0,below())});
 // other person's news, and the change of day, without disturbing what is being typed

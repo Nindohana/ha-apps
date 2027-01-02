@@ -2,8 +2,8 @@
 // Le widget pour iPhone, affiché par l'appli Scriptable. Le serveur décrit l'image (décors, textes, couleurs) et le script ne fait que la dessiner :
 // l'aspect peut donc changer ici sans toucher au téléphone.
 const fs=require('fs'),path=require('path'),crypto=require('crypto');
-const DIR=path.join(__dirname,'widget'),TONE=JSON.parse(fs.readFileSync(path.join(DIR,'colours.json'),'utf8')),SCRIPT=fs.readFileSync(path.join(DIR,'scriptable.js'),'utf8');
-const PICS=new Set(fs.readdirSync(DIR).filter(f=>/^[ab]-\w+-[01]{2}\.png$/.test(f)));
+const DIR=path.join(__dirname,'widget'),LOOK=JSON.parse(fs.readFileSync(path.join(DIR,'look.json'),'utf8')),SCRIPT=fs.readFileSync(path.join(DIR,'scriptable.js'),'utf8');
+const PICS=new Set(fs.readdirSync(DIR).filter(f=>/^[a-z-]+\.png$/.test(f)));
 const ver=crypto.createHash('sha1');for(const f of[...PICS].sort())ver.update(fs.readFileSync(path.join(DIR,f)));const V=ver.digest('hex').slice(0,8);
 // la clé vient du lien personnel, sans permettre de le retrouver : un nouveau lien coupe aussi le widget
 const key=link=>crypto.createHash('sha256').update('widget:'+link).digest('hex').slice(0,40);
@@ -12,15 +12,26 @@ const hours=(tz,t)=>{try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-
 function moment(p,t){const w=p.w,m=6e4,near=x=>x+Math.round((t-x)/864e5)*864e5;
  if(w&&w.rise&&w.set){const a=near(w.rise),b=near(w.set);return Math.abs(t-a)<40*m?'dawn':t>b-45*m&&t<b+40*m?'dusk':(a<b?t>a&&t<b:t>a||t<b)?'day':'night'}
  const h=p.tz&&hours(p.tz,t),x=h?h[0]+h[1]/60:12;return x<5?'night':x<6.5?'dawn':x<17.5?'day':x<19?'dusk':'night'}
-// v : ce que la personne voit déjà dans l'appli. On n'en garde que les prénoms, les heures, la température, ce qui est fait et le nombre de jours
-function sky(v,t){const draw=[],add=(text,x,y,w,size,color,align,bold)=>draw.push({text,x,y,w,h:Math.round(size*1.4),size,color,align,bold});
- const place=i=>(v.where||[])[i]||{},P=[0,1].map(i=>{const own=i===v.me,p=place(i),T=v.today;return{own,p,m:moment(p,t),done:['five','photo'].map(k=>own?!!T[k].mine:!!T[k].theirsIn)}});
- // le décor porte déjà ce qui reste à faire, ou « All done », et la pastille
- P.forEach(({m,done},i)=>draw.push({pic:`${'ab'[i]}-${m}-${+done[0]}${+done[1]}.png`,x:0,y:0,w:1014,h:474}));
+// largeur d'un texte, estimée d'après une police proche de celle de l'iPhone : elle place l'icône à gauche d'un texte calé à droite
+const wide=(t,size,bold)=>{const W=LOOK.widths[bold?'bold':'semibold'];let n=0;for(const{segment:g}of new Intl.Segmenter('en').segment(t)){const c=g.charCodeAt(0);n+=c>31&&c<127&&g.length===1?(W.charCodeAt(c-32)-40)*.02:g.length>1||c>0x2000?1.25:.62}return n*size};
+const HEX={ink:'#3a0a26',rose:'#ffe9e6'},WORD={clear:'Clear',clouds:'Clouds',overcast:'Overcast',fog:'Fog',rain:'Rain',snow:'Snow',storm:'Storm'};
+// v : ce que la personne voit déjà dans l'appli. On n'en garde que les prénoms, les heures, la météo, ce qui est fait, le nombre de jours et le mot laissé par l'autre
+function sky(v,t){const draw=[],add=(text,x,y,w,size,color,align,bold,h)=>draw.push({text,x,y,w,h:h||Math.round(size*1.4),size,color,align,bold});
+ const pic=(n,x,y,w,h)=>draw.push({pic:n+'.png',x,y,w,h});
+ const P=[0,1].map(i=>{const own=i===v.me,p=(v.where||[])[i]||{},T=v.today,m=moment(p,t),wx=p.w&&WORD[p.w.c]?p.w.c:'clear',k=m+'-'+wx;
+  return{own,p,m,k,c:LOOK.tone[k][i],left:[['five','q'],['photo','p']].filter(([k])=>!(own?T[k].mine:T[k].theirsIn)).map(x=>x[1])}});
+ P.forEach(({k},i)=>pic('ab'[i]+'-'+k,0,0,1014,474));
  // la personne de gauche est calée à gauche, celle de droite dans le coin droit
- P.forEach(({own,p,m},i)=>{const c=TONE[m][i],x=i?586:48,a=i?'right':'left',label=(own?'You':v.names[i])+(p.w?`, ${p.w.t}°`:''),h=p.tz&&hours(p.tz,t);
-  add(label,x,31,380,label.length>24?22:label.length>17?28:37,c,a,false);if(h)add(h[0]+':'+h[1],x,71,380,74,c,a,true)});
- const n=v.streak;add(n+(n===1?' day':' days'),426,n>99?401:398,156,n>99?28:33,'#ffffff','center',true);
+ P.forEach(({own,p,m,c,left},i)=>{const x=i?586:48,a=i?'right':'left',name=own?'You':v.names[i],h=p.tz&&hours(p.tz,t);let y=154;
+  const line=(icons,text,size,bold)=>{const w=icons.length*52;let at=i?966-wide(text,size,bold)-w:48;for(const k of icons){pic(`i-${k}-${c}`,Math.round(at),y,42,42);at+=52}add(text,i?586:48+w,y,i?380:380-w,size,HEX[c],a,bold);y+=51};
+  add(name,x,25,380,wide(name,36)>330?28:36,HEX[c],a,false);if(h)add(h[0]+':'+h[1],x,61,380,74,HEX[c],a,true);
+  if(p.w)line([p.w.c==='clear'&&m==='night'?'moon':p.w.c],`${p.w.t}° ${WORD[p.w.c]||''}`,33,false);
+  line(left,left.length?'To do':'All done',34,!!left.length)});
+ // en bas, le nombre de jours, et à sa droite le mot laissé par l'autre
+ const n=v.streak+(v.streak===1?' day':' days'),note=(v.note&&v.note.theirs)||'',red=(x,y)=>{draw.push({fill:'#c9104c',round:27,x,y,w:152,h:54});const s=v.streak>99?28:32;add(n,x,Math.round(y+27-s*.6),152,s,'#ffffff','center',true)};
+ if(!note)red(428,392);
+ else{const room=715,one=wide(note,32)*1.05,size=one<=room?32:one<=room*1.8?30:one<=room*2.1?26:22,two=one>room,w=two?room:one,H=two?Math.round(size*2.4)+18:62,W=Math.round(w+152+42),x=Math.round(507-W/2),y=454-H;
+  draw.push({fill:'#fff6ef',round:31,x,y,w:W,h:H});red(x+4,Math.round(y+H/2-27));add(note,x+172,Math.round(y+H/2-size*(two?1.2:.6)),Math.round(w+18),size,HEX.ink,'left',false,Math.round(size*(two?2.5:1.3)))}
  return{w:1014,h:474,draw,every:5}}
 // un widget = un nom (case « Parameter » de Scriptable) et les tailles prévues. En ajouter un ici suffit : le script du téléphone ne change pas
 const ALL={sky:{medium:sky}};
