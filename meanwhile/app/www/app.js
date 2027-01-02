@@ -202,9 +202,9 @@ let code='';
 async function widBox(){const g=api.widget&&api.widget(),b=$('#widcopy');$('#wid').hidden=!g;$('#widtext').hidden=true;if(!g)return;b.disabled=!code;try{code=await g;b.disabled=false}catch{$('#wid').hidden=!code}}
 $('#widcopy').onclick=async()=>{const t=$('#widtext');try{await navigator.clipboard.writeText(code);$('#widcopy').textContent='Copied. Now open Scriptable'}catch{t.hidden=false;t.value=code;t.focus();t.select();$('#widcopy').textContent='Copy the text below'}};
 $('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#widcopy').textContent='Copy the script';widBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
-// a note for the other person: one at a time, kept until it is changed or removed
+// a note for the other person: one at a time, kept until it is changed, removed, or the day ends
 const count=()=>{$('#notec').textContent=`${80-[...$('#note').value].length} characters left`};
-function noteBox(){$('#noteh').textContent=`A note for ${you()}`;$('#notep').textContent=`You both see it on this page and on the widget, until you change it.`;$('#note').value=V.note.mine;$('#noteoff').hidden=!V.note.mine;count();$('#notes').showModal()}
+function noteBox(){$('#noteh').textContent=`A note for ${you()}`;$('#notep').textContent=`You both see it on this page and on the widget until the new day, in ${left()}.`;$('#note').value=V.note.mine;$('#noteoff').hidden=!V.note.mine;count();$('#notes').showModal()}
 $('#note').oninput=count;$('#note').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('#notego').click()}};
 $('#notes').addEventListener('close',async()=>{const r=$('#notes').returnValue,t=r==='off'?'':$('#note').value.trim();$('#notes').returnValue='';if(r!=='ok'&&r!=='off'||t===V.note.mine)return;
  if(await act('note',{text:t},t?`Note left for ${you()}`:'Note removed'))render();else if(t){$('#note').value=t;$('#notes').showModal()}});

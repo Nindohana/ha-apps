@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.4.2
+
+- Écran principal : pastille des jours d'affilée plus petite, plus basse, et aux couleurs du thème clair ou sombre.
+- Les mots disparaissent au début de chaque nouvelle journée, sur l'écran principal et le widget.
+
 ## 1.4.1
 
 - Écran principal : la pastille des jours d'affilée est toujours centrée, sans crayon.

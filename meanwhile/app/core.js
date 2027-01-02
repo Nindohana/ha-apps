@@ -148,7 +148,8 @@ const runs=(S,id)=>S.quiz[id]||[];
 function quizView(S,me){const o={};for(const id in S.quiz){const R=S.quiz[id],r=R[R.length-1],op=both(r.a);
  o[id]={runs:R.length,mine:r.a[me],theirsIn:!!r.a[1-me],open:op,at:r.a[1-me]&&r.a[1-me].t,theirs:op?r.a[1-me]:null,items:r.items,notes:!op&&r.a[1-me]&&r.a[1-me].c||null}}return o}
 
-const noteOf=(S,i)=>S.notes&&S.notes[i]?S.notes[i].text:'';
+// a note lives until the next shared day
+const noteOf=(S,i,today,shift)=>{const n=S.notes&&S.notes[i];return n&&dayOf(n.t,shift)===today?n.text:''};
 /* ---------- what one person sees ---------- */
 function view(S,me,now,shift){
  const today=dayOf(now,shift),strip=[];roll(S,today);
@@ -156,7 +157,7 @@ function view(S,me,now,shift){
  const journal=[];for(let d=today-1;d>=S.start;d--)if(S.days[d])journal.push(dayView(S,me,d,shift));
  return{rev:S.rev,me,names:S.names,ends:startOf(today+1,shift),streak:streak(S,today,shift),strip,today:dayView(S,me,today,shift),journal,
   asked:Object.entries(S.own).filter(([d,o])=>+d>today&&o.by===me).map(([d,o])=>({at:startOf(+d,shift)+DAY/2,t:o.t})),
-  quiz:quizView(S,me),note:{mine:noteOf(S,me),theirs:noteOf(S,1-me)},
+  quiz:quizView(S,me),note:{mine:noteOf(S,me,today,shift),theirs:noteOf(S,1-me,today,shift)},
   play:playView(S,me),art:(S.art||[]).map(a=>({n:a.n,d:a.d,at:startOf(a.d,shift)+DAY/2,q:[start(a.n,0),start(a.n,1)],t:[a.p[1].t,a.p[0].t]})).reverse()}}
 /* ---------- what one person can do ---------- */
 const picks=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=0&&x<max);
@@ -214,7 +215,7 @@ const acts={
   if(v.end){if(!l.w.length)err('Find at least one word first.');l.end=true;return}
   if(w.length<4)err('Four letters or more.');if([...w].some(c=>!L.l.includes(c)))err('Only the seven letters.');if(!w.includes(L.l[0]))err(`Every word needs the ${L.l[0].toUpperCase()}.`);
   if(l.w.includes(w))err('Already found.');if(!L.words.includes(w)&&!L.bonus.includes(w))err('That word is not in the list.');l.w.push(w)}),
- // a few words on the first screen and the widget of both, until changed or removed
+ // a few words on the first screen and the widget of both, until changed, removed, or the next day
  note(S,me,v,now){const t=text([...String(v.text??'').replace(/\s+/g,' ').trim()].slice(0,NOTE).join(''),200);(S.notes||(S.notes=[null,null]))[me]=t?{t:now,text:t}:null},
  names(S,me,v){const n=[text(v.names&&v.names[0],20),text(v.names&&v.names[1],20)];if(!n[0]||!n[1])err('Both names are needed.');S.names=n}
 };
