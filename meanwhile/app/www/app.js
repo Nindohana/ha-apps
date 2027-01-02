@@ -30,7 +30,8 @@ const ico=(d,t)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 function todo(i){const T=V.today,l=[['five',QUEST,'Questions'],['photo',CAM,'Photo']].filter(([k])=>!(i===V.me?T[k].mine:T[k].theirsIn));
  return l.length?l.map(([,d,t])=>ico(d,t)).join('')+'To do':'All done'}
 // both notes, each after the first letter of the name, or the whole name when the letters are the same
-function notesOf(){const I=V.names.map(n=>[...n][0].toUpperCase()),W=I[0]===I[1]?V.names:I;return[0,1].map(i=>[W[i],i===V.me?V.note.mine:V.note.theirs]).filter(x=>x[1])}
+const letters=()=>{const I=V.names.map(n=>[...n][0].toUpperCase());return I[0]===I[1]?V.names:I};
+function notesOf(){const W=letters();return[0,1].map(i=>[W[i],i===V.me?V.note.mine:V.note.theirs]).filter(x=>x[1])}
 let drawn='';
 function home(){
  if(!V)return;const P=V.where||[{},{}],S=P.map(moment),key=api.scene?api.scene(V.today.d):Scenes.key(V.today.d);
@@ -79,21 +80,25 @@ function photo(v){
 
 /* ---------- today and journal ---------- */
 function today(){
- const v=V.today,w=waiting(),n=games.total-games.done('me'),gw=games.waiting();
+ const v=V.today,w=waiting(),n=games.total-games.done('me'),gw=games.waiting(),fresh_=Object.keys(packs).filter(id=>!quizOf(id).runs).length;
  const st=api.push?api.push.state():'none',bell=st==='ask'||st==='install'?`<section class="bell"><p>${st==='ask'?`Know when ${esc(you())} has answered.`:TELL.install}</p>${st==='ask'?'<button class="go" data-do="notify">Turn on notifications</button>':''}</section>`:'';
- return `${bell}<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>
- <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>${n?plural(n,'game')+' to finish':'All your games are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
+ const main=v.n===4?`<section class="fin"><h2>All done</h2><p class="by">You have both answered the five questions and shared your photos.</p><a class="bt go" href="#journal">View in journal</a></section>`:`<section><h2 class="st">Five questions</h2>${five(v)}</section><section><h2 class="st">Today’s photo</h2><p class="by">Two pictures at the same moment: your face, and what you are looking at.</p>${photo(v)}</section>`;
+ return `${bell}${main}
+ <section><h2 class="st">Also today</h2>${w.slice(0,3).map(id=>qli(id,1)).join('')}${w.length>3?`<p class="by">And ${plural(w.length-3,'more quiz').replace('quizs','quizzes')} waiting for you.</p>`:''}<div class="li"><div><b>Start a quiz</b><span>${fresh_?`${fresh_} you have not opened yet.`:'Play one of your favourites again.'}</span></div><a class="bt" href="#quizzes">Quizzes</a></div><div class="li"><div><b>${n?plural(n,'game')+' to finish':'All your games are done'}</b><span>${gw?`${esc(you())} is waiting for you in ${plural(gw,'game')}.`:`${esc(you())} has finished ${games.done('you')} of ${games.total}.`}</span></div><a class="bt" href="#games">Games</a></div></section>
  <section><h2 class="st">Ask ${esc(you())} something</h2><p class="by">Your question becomes the fifth one on the next free day. It stays a surprise until then.</p>
  <input type="text" id="own" maxlength="200" aria-label="Your question" placeholder="What have you always wanted to ask?" value="${esc(ls.get(key('own'),''))}">
  <div class="row"><button data-do="ask">Ask it</button></div>
  ${V.asked.map(a=>`<p class="by" style="margin-top:12px">${esc(day(a.at,{weekday:'long'}))}: ${esc(a.t)}</p>`).join('')}</section>`}
+const who=(w,did)=>w[0]&&w[1]?`You both ${did} it.`:`${w[V.me]?'You':you()} ${did} it.`;
+function playedOn(v){const l=[...Object.keys(games.all).filter(g=>v.games[g]).map(g=>[games.all[g].name,who(v.games[g],'finished')]),...v.quizzes.filter(q=>packs[q.id]).map(q=>['Quiz: '+packs[q.id].title,who(q.who,'played')])];
+ return l.length?`<h3 class="jp">Games and quizzes</h3>${l.map(([a,b])=>`<div class="res"><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('')}`:''}
 function journal(){
  if(!V.journal.length)return `<section><h2 class="q">Your first page is being written today.</h2><p class="by">Every day lands here, with both sets of answers and both photos.</p></section>`;
  return V.journal.map((v,n)=>{
   const part=(k,draw,name)=>{const p=v[k];if(p.open||late===k+v.d)return draw(v);if(p.mine)return seal(`${you()} has not sent ${name}`,'Yours stays sealed until then.');
    return `${p.theirsIn?seal(`${you()} sent ${name}, you did not`,'It is never too late to open it.'):''}<div class="row"><button data-do="late" data-d="${v.d}" data-k="${k}">${k==='five'?'Answer the five questions':'Add my photo'}</button></div>`};
   const p=part('photo',photo,'a photo'),q=part('five',five,'five answers');
-  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full day':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}${(V.art||[]).filter(a=>a.d===v.d).map(a=>`<h3 style="margin-top:26px">Drawn together</h3><div class="wall">${games.pair(a)}</div>`).join('')}</article>`}).join('')}
+  return `<article><h2>${esc(day(v.at))}</h2><p class="by">${v.kept?'A full day':v.n===4?'Completed late':v.n+' of 4 pieces'}</p>${v.notes.length?`<div class="jn"><h3>Notes</h3>${v.notes.map(n=>`<p><b>${esc(letters()[n.by])}:</b> ${esc(n.text)}</p>`).join('')}</div>`:''}${p}${v.five.open?`<details ${n?'':'open'}><summary>Five questions</summary>${q}</details>`:`<div style="margin-top:22px">${q}</div>`}${(V.art||[]).filter(a=>a.d===v.d).map(a=>`<h3 style="margin-top:26px">Drawn together</h3><div class="wall">${games.pair(a)}</div>`).join('')}${playedOn(v)}</article>`}).join('')}
 
 /* ---------- quizzes ---------- */
 const packs={};Bank.themes.forEach(([k,t,Q])=>Q.forEach((q,i)=>packs[k+'-'+i]={id:k+'-'+i,k,theme:t,kind:q[0],title:q[1],items:q[2]}));

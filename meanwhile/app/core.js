@@ -60,6 +60,11 @@ const all7=w=>new Set(w).size===7,points=w=>(w.length===4?1:w.length)+(all7(w)?7
 const RANKS=[[0,'Warming up'],[.08,'Nice'],[.2,'Lovely'],[.35,'Brilliant'],[.55,'Dazzling'],[1,'Every last word']];
 const rank=(s,t)=>RANKS.filter(r=>s>=r[0]*t).pop()[1];
 
+// what else happened on a day, for the journal: the notes, and who finished which game
+function diary(S,shift){if(S.diary)return S.diary;S.diary={}; // the first time, from what older versions still know
+ (S.notes||[]).forEach((n,by)=>{if(n)on(S,dayOf(n.t,shift)).notes.push({by,t:n.t,text:n.text})});(S.art||[]).forEach(a=>on(S,a.d).games.draw=[true,true]);
+ for(const g of GAMES){const G=S.games[g];if(G&&G.day!=null)on(S,G.day).games[g]=[true,true]}return S.diary}
+const on=(S,d)=>S.diary[d]||(S.diary[d]={notes:[],games:{}});
 // a puzzle stays until both have finished it; the next one then comes with the next day
 const EMPTY={draw:()=>[{},{}],half:()=>[{put:[],bad:[]},{put:[],bad:[]}],dig:()=>[[],[]],word:()=>[[],[]],groups:()=>[[],[]],mini:()=>[null,null],sudoku:()=>[null,null],letters:()=>[{w:[],end:false},{w:[],end:false}]};
 const game=(S,g)=>S.games[g]||(S.games[g]={n:0,p:EMPTY[g](),day:null,last:null});
@@ -152,9 +157,12 @@ function quizView(S,me){const o={};for(const id in S.quiz){const R=S.quiz[id],r=
 const noteOf=(S,i,today,shift)=>{const n=S.notes&&S.notes[i];return n&&dayOf(n.t,shift)===today?n.text:''};
 /* ---------- what one person sees ---------- */
 function view(S,me,now,shift){
- const today=dayOf(now,shift),strip=[];roll(S,today);
+ const today=dayOf(now,shift),strip=[],log=diary(S,shift),played={};roll(S,today);
+ for(const id in S.quiz)S.quiz[id].forEach(r=>r.a.forEach((a,i)=>{if(a){const l=played[dayOf(a.t,shift)]||(played[dayOf(a.t,shift)]=[]);let q=l.find(x=>x.id===id&&x.r===r);if(!q)l.push(q={id,r,who:[false,false]});q.who[i]=true}}));
+ const more=d=>({notes:((log[d]||{}).notes||[]).map(n=>({by:n.by,text:n.text})),games:(log[d]||{}).games||{},quizzes:(played[d]||[]).map(q=>({id:q.id,who:q.who}))}),any=d=>{const m=more(d);return m.notes.length||Object.keys(m.games).length||m.quizzes.length};
  for(let d=today-8;d<=today;d++)strip.push({d,at:startOf(d,shift)+DAY/2,n:count(S.days[d]),before:d<S.start});
- const journal=[];for(let d=today-1;d>=S.start;d--)if(S.days[d])journal.push(dayView(S,me,d,shift));
+ // today joins the journal as soon as both have finished everything
+ const journal=[];for(let d=count(S.days[today])===4?today:today-1;d>=S.start;d--)if(S.days[d]||any(d))journal.push({...dayView(S,me,d,shift),...more(d)});
  return{rev:S.rev,me,names:S.names,ends:startOf(today+1,shift),streak:streak(S,today,shift),strip,today:dayView(S,me,today,shift),journal,
   asked:Object.entries(S.own).filter(([d,o])=>+d>today&&o.by===me).map(([d,o])=>({at:startOf(+d,shift)+DAY/2,t:o.t})),
   quiz:quizView(S,me),note:{mine:noteOf(S,me,today,shift),theirs:noteOf(S,1-me,today,shift)},
@@ -163,9 +171,10 @@ function view(S,me,now,shift){
 const picks=(a,n,max)=>Array.isArray(a)&&a.length===n&&a.every(x=>Number.isInteger(x)&&x>=0&&x<max);
 function open(S,d,now,shift){if(!Number.isInteger(d)||d>dayOf(now,shift)||d<S.start)err('That day is not open.');return d}
 // finds the puzzle being played, lets the move through, then notes the day when both have finished
-function turn(g,move){return(S,me,v,now,shift)=>{const d=dayOf(now,shift);roll(S,d);const G=game(S,g);
+function turn(g,move){return(S,me,v,now,shift)=>{const d=dayOf(now,shift);diary(S,shift);roll(S,d);const G=game(S,g),was=[0,1].map(i=>isDone(G,g,i));
  if(v.n!==G.n)err('A new puzzle has arrived.');if(isDone(G,g,me))err('You have finished this one.');
- move(G,me,v);if(G.day===null&&isDone(G,g,0)&&isDone(G,g,1)){G.day=d;if(g==='draw')(S.art||(S.art=[])).push({n:G.n,d,p:G.p})}}}
+ move(G,me,v);for(const i of[0,1])if(!was[i]&&isDone(G,g,i)){const o=on(S,d).games;(o[g]||(o[g]=[false,false]))[i]=true}
+ if(G.day===null&&isDone(G,g,0)&&isDone(G,g,1)){G.day=d;if(g==='draw')(S.art||(S.art=[])).push({n:G.n,d,p:G.p})}}}
 const answerDig=turn('dig',(G,me,v)=>{const t=text(v.t,60),p=G.p[me],l=digsOf(G.n)[p.length];if(!plain(t))err('Write an answer first.');
  if(v.i!==p.length)err('This question is already answered.');const x=find(l.a,t);
  if(x)p.push({t:x.t,d:deep(x.r,l.a.length),r:x.r});
@@ -216,7 +225,10 @@ const acts={
   if(w.length<4)err('Four letters or more.');if([...w].some(c=>!L.l.includes(c)))err('Only the seven letters.');if(!w.includes(L.l[0]))err(`Every word needs the ${L.l[0].toUpperCase()}.`);
   if(l.w.includes(w))err('Already found.');if(!L.words.includes(w)&&!L.bonus.includes(w))err('That word is not in the list.');l.w.push(w)}),
  // a few words on the first screen and the widget of both, until changed, removed, or the next day
- note(S,me,v,now){const t=text([...String(v.text??'').replace(/\s+/g,' ').trim()].slice(0,NOTE).join(''),200);(S.notes||(S.notes=[null,null]))[me]=t?{t:now,text:t}:null},
+ note(S,me,v,now,shift){const t=text([...String(v.text??'').replace(/\s+/g,' ').trim()].slice(0,NOTE).join(''),200),d=dayOf(now,shift);diary(S,shift);
+  // the journal keeps every note of the day, except one that is removed, or corrected within five minutes
+  const N=S.notes||(S.notes=[null,null]),old=N[me],l=on(S,d).notes;if(old&&(!t||now-old.t<3e5)){const i=l.findIndex(x=>x.by===me&&x.t===old.t);if(i>=0)l.splice(i,1)}
+  N[me]=t?{t:now,text:t}:null;if(t)l.push({by:me,t:now,text:t})},
  names(S,me,v){const n=[text(v.names&&v.names[0],20),text(v.names&&v.names[1],20)];if(!n[0]||!n[1])err('Both names are needed.');S.names=n}
 };
 function act(S,me,type,v,now,shift){if(!Object.hasOwn(acts,type))err('Unknown action.');acts[type](S,me,v||{},now,shift);S.rev++}

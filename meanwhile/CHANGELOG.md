@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 1.4.3
+
+- Quand vous avez tous les deux fini les questions et la photo, la journée passe tout de suite dans le journal. Today affiche « All done » et un bouton pour l'ouvrir.
+- Journal : chaque journée montre aussi les mots écrits ce jour-là, et les jeux et quiz faits, par qui.
+- Today : « Also today » propose aussi de commencer un quiz.
+- La pastille des jours d'affilée est un peu plus grande, un peu plus haute, et garde le même rouge dans le thème sombre.
+
 ## 1.4.2
 
 - Écran principal : pastille des jours d'affilée plus petite, plus basse, et aux couleurs du thème clair ou sombre.

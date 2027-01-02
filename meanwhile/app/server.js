@@ -61,8 +61,8 @@ const GAME={draw:'the drawings',half:'Two halves',dig:'Dig',word:'the secret wor
 // prévient l'autre personne, sans jamais donner une réponse ; a et b : ce qu'elle voyait avant et après
 function news(me,type,v,a,b){const n=S.names[me],you=1-me;
  if(type==='five'||type==='photo'){const what=type==='five'?'the five questions':'a photo',mine=(v.d===b.today.d?b.today:b.journal.find(x=>x.d===v.d)||{})[type]||{};
-  return notify(you,mine.open?`${n} sent ${what} too. Both sides are open.`:type==='five'?`${n} has answered the five questions. Your turn.`:`${n} has sent today's photo. Your turn.`,v.d===b.today.d?'today':'journal',type)}
- if(type==='heart'){const p=S.days[v.d],h=p[v.k==='p'?'photo':'five'][you].h;if(h.includes(v.k))return notify(you,v.k==='p'?`${n} loved your photo.`:`${n} loved your answer.`,v.d===b.today.d?'today':'journal','heart');return}
+  return notify(you,mine.open?`${n} sent ${what} too. Both sides are open.`:type==='five'?`${n} has answered the five questions. Your turn.`:`${n} has sent today's photo. Your turn.`,v.d===b.today.d&&b.today.n<4?'today':'journal',type)}
+ if(type==='heart'){const p=S.days[v.d],h=p[v.k==='p'?'photo':'five'][you].h;if(h.includes(v.k))return notify(you,v.k==='p'?`${n} loved your photo.`:`${n} loved your answer.`,v.d===b.today.d&&b.today.n<4?'today':'journal','heart');return}
  if(type==='note'){const t=b.note.theirs;if(t&&t!==a.note.theirs)return notify(you,`${n} left you a note.`,'today','note');return}
  if(type==='quiz'){const p=Core.packs[v.id];return notify(you,b.quiz[v.id].open?`${n} has played “${p.title}” too. See how you match.`:`${n} played the quiz “${p.title}”. Your turn.`,'quizzes','quiz-'+v.id)}
  if(type==='draw'){const s=b.play.draw.step;return notify(you,v.k==='start'?(s?`${n} has started a drawing for you to finish.`:`${n} has started a drawing. Start yours to see it.`):s===2?'Both drawings are finished. Come and see them.':`${n} has finished your drawing. Finish the other one to see it.`,'games','game-draw')}
