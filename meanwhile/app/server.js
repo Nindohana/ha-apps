@@ -3,7 +3,7 @@
 //   8100 : l'appli, ouverte sur internet derrière le reverse proxy, chacun entre avec son lien personnel
 //   8099 : les réglages, visibles seulement dans Home Assistant
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto'),zlib=require('zlib');
-const Core=require('./core.js'),Bank=require('./bank.js'),Push=require('./push.js');
+const Core=require('./core.js'),Bank=require('./bank.js'),Push=require('./push.js'),Widget=require('./widget.js');
 const env=process.env,DATA=env.MW_DATA||'/data',PORT=+(env.MW_PORT||8100),ADMIN=+(env.MW_ADMIN||8099);
 const ALLOW=(env.MW_ALLOW||'172.30.32.2').split(','),TEST=!!env.MW_TEST;
 const STATE=path.join(DATA,'meanwhile.json'),CONF=path.join(DATA,'settings.json'),PHOTOS=path.join(DATA,'photos'),WWW=path.join(__dirname,'www');
@@ -100,6 +100,9 @@ const app=http.createServer(async(q,r)=>{try{
  if(get&&PUBLIC.has(f)){const b=fs.readFileSync(path.join(WWW,f)),tag='"'+crypto.createHash('sha1').update(b).digest('base64url')+'"',c={etag:tag,'cache-control':'no-cache'};
   if(q.headers['if-none-match']===tag){r.writeHead(304,{...HEAD,...c});return r.end()}return out(q,r,200,TYPES[path.extname(f)],b,c)}
  if(get&&f==='bank.js')return out(q,r,200,TYPES['.js'],'const Bank='+JSON.stringify({themes:Bank.themes}),{'cache-control':'no-cache'});
+ // le widget pour iPhone : des décors sans rien de personnel, et un accès en lecture seule, avec sa propre clé
+ if(get&&(m=p.match(/^\/w\/([ab]-[a-z]+-[01]{2}\.png)$/))){const b=Widget.pic(m[1]);return b?out(q,r,200,'image/png',b,{'cache-control':'public, max-age=86400'}):json(q,r,404,{error:'none'})}
+ if(get&&(m=p.match(/^\/w\/([a-f0-9]{40})\.json$/))){const i=conf.links.findIndex(l=>same(Widget.key(l),m[1]));if(i<0)return json(q,r,404,{error:'link'});await Promise.all([meteo(0),meteo(1)]);return json(q,r,200,Widget.picture(view(i),now()))}
  const t=cookie(q),me=whoIs(t);
  if(me<0)return p.startsWith('/api/')?json(q,r,401,{error:'link'}):out(q,r,p==='/'?401:404,TYPES['.html'],door);
  if(get&&p==='/')return out(q,r,200,TYPES['.html'],page);
@@ -112,6 +115,7 @@ const app=http.createServer(async(q,r)=>{try{
  // un dessin n'existe ici que lorsque les deux personnes l'ont terminé
  m=p.match(/^\/d\/(\d{1,6})-([01])\.svg$/);
  if(m&&get){const s=Core.art(S,+m[1],+m[2]);return s?out(q,r,200,'image/svg+xml',s,{'cache-control':'private, max-age=86400'}):json(q,r,404,{error:'none'})}
+ if(p==='/api/widget'&&get&&q.headers['x-mw']==='1'){const b=u.searchParams.get('base')||'';if(!/^https?:\/\/[\w.:-]{1,200}$/.test(b))return json(q,r,400,{error:'base'});return json(q,r,200,{script:Widget.script(b,conf.links[me])})}
  if(p==='/api/view'&&get){const v=view(me);return json(q,r,200,u.searchParams.get('rev')===v.tag?{same:true,now:v.now}:v)}
  // l'en-tête x-mw ne peut pas être envoyé par un autre site
  if(q.method!=='POST'||q.headers['x-mw']!=='1')return json(q,r,404,{error:'none'});

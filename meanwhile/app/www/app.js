@@ -189,7 +189,11 @@ function spotBox(m){const w=(V.where||[])[V.me]||{};$('#spot p').textContent=m||
 async function setSpot(p){V=await api.place(p);render();spotBox()}
 $('#spoton').onclick=async()=>{const b=$('#spoton');b.disabled=true;spotBox('Looking for your position…');try{const c=await api.locate();await setSpot({lat:Math.round(c.lat*10)/10,lon:Math.round(c.lon*10)/10})}catch(e){spotBox(e&&e.code===1?'Your position is blocked. Allow it for this app in your phone settings, then try again.':'Your position could not be found. Try again in a moment.')}b.disabled=false};
 $('#spotoff').onclick=()=>setSpot(null).catch(()=>spotBox('Not saved. Try again.'));
-$('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
+// the iPhone widget: the script is fetched before the tap, because an iPhone only copies straight after one
+let code='';
+async function widBox(){const g=api.widget&&api.widget(),b=$('#widcopy');$('#wid').hidden=!g;$('#widtext').hidden=true;if(!g)return;b.disabled=!code;try{code=await g;b.disabled=false}catch{$('#wid').hidden=!code}}
+$('#widcopy').onclick=async()=>{const t=$('#widtext');try{await navigator.clipboard.writeText(code);$('#widcopy').textContent='Copied. Now open Scriptable'}catch{t.hidden=false;t.value=code;t.focus();t.select();$('#widcopy').textContent='Copy the text below'}};
+$('#names').onclick=()=>{if(!V)return;pushBox();spotBox();$('#widcopy').textContent='Copy the script';widBox();$('#n0').value=V.names[0];$('#n1').value=V.names[1];$('#dlg').showModal()};
 $('#dlg').addEventListener('close',async()=>{if($('#dlg').returnValue==='ok'&&await act('names',{names:[$('#n0').value,$('#n1').value]}))render();$('#dlg').returnValue=''});
 addEventListener('hashchange',()=>{late=null;games.leave();render();if(scrollY>below())scrollTo(0,below())});
 // other person's news, and the change of day, without disturbing what is being typed

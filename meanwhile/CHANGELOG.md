@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 1.3.0
+
+- Widget pour iPhone, avec l'appli gratuite Scriptable : vos deux ciels, ce que chacun a fait aujourd'hui et le nombre de jours d'affilée. Le script se copie dans Settings, sur l'iPhone.
+- Le widget a son propre accès, en lecture seule, qui ne donne jamais les réponses ni les photos. Créer un nouveau lien personnel le coupe aussi.
+
 ## 1.2.0
 
 - Nouveau jeu « Drawing for two » : chacun commence un dessin, l'autre le termine et lui donne un titre. Les dessins finis restent dans le jeu et dans le journal.

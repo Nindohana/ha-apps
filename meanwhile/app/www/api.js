@@ -8,9 +8,9 @@ const post=(p,v)=>call(p,{method:'POST',headers:{'content-type':'application/jso
 const send=async s=>/^data:/.test(s)?(await call('/api/photo',{method:'POST',headers:{'content-type':'image/jpeg'},body:await (b=>new Blob([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],{type:'image/jpeg'}))(s.split(',')[1])})).src:s;
 const bytes=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const alone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const ios=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 async function look(){
- const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
- if(ios&&!alone())return state='install';
+ if(ios()&&!alone())return state='install';
  if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window))return state='none';
  sw=await navigator.serviceWorker.register('/sw.js');navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.go!=null){if(location.hash!==e.data.go)location.hash=e.data.go;document.dispatchEvent(new Event('mw-refresh'))}});
  if(Notification.permission==='denied')return state='blocked';
@@ -18,6 +18,8 @@ async function look(){
  return state='ask'}
 return{now:()=>Date.now()+skew,photo,maxBytes:9e5,
  art:(n,i)=>'d/'+n+'-'+i+'.svg',
+ // the script for the iPhone widget, only useful on an iPhone
+ widget:()=>ios()?call('/api/widget?base='+encodeURIComponent(location.origin)).then(d=>d.script):null,
  async load(){const d=await call('/api/view'+(last?'?rev='+encodeURIComponent(last.tag):''));if(!d.same)last=d;return last},
  async act(type,v){if(type==='photo')v={...v,selfie:await send(v.selfie),front:await send(v.front)};return last=await post('/api/act',{type,v})},
  // the phone's position, only when asked for in Settings

@@ -49,3 +49,11 @@ Ouvre ensuite Meanwhile depuis l'écran d'accueil et touche **Turn on notificati
 - « Two halves » : les indices de l'autre personne ne quittent jamais l'add-on avant la fin de l'énigme.
 - Un jeu passe au suivant le lendemain du jour où les deux personnes l'ont terminé.
 - Ce qui est commencé (réponses, grilles, photos non envoyées) reste sur le téléphone jusqu'à l'envoi.
+
+## Le widget pour iPhone
+
+Une appli web ne peut pas avoir de widget : celui-ci passe par [Scriptable](https://apps.apple.com/app/scriptable/id1405459188), une appli gratuite. Sur l'iPhone, dans Meanwhile, ouvre **Settings** et touche **Copy the script**, puis colle-le dans un nouveau script de Scriptable. Ajoute ensuite un widget Scriptable de taille moyenne à l'écran d'accueil et choisis ce script.
+
+- En haut, l'heure et la température de chacun ; en bas, ce que chacun a fait aujourd'hui ; au milieu, le nombre de jours d'affilée.
+- iOS décide quand le widget se met à jour : il peut avoir du retard, les heures affichées aussi.
+- Le script contient une clé qui montre seulement les prénoms, les heures, les températures et ce qui est fait. Un nouveau lien personnel la rend inutilisable : il faut alors copier le script à nouveau.
